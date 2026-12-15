@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>初中2500词 · 我的世界互动版</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #0f1f0f;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #game-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      display: block; touch-action: none;
+    }
+    .mc-panel {
+      background: rgba(24, 24, 27, 0.88);
+      border: 3px solid #52525b;
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.16), inset 0 -3px 0 rgba(0,0,0,0.5), 0 10px 30px rgba(0,0,0,0.6);
+    }
+    .mc-btn-green {
+      background: #22c55e;
+      border-top: 3px solid #86efac;
+      border-left: 3px solid #4ade80;
+      border-right: 3px solid #15803d;
+      border-bottom: 4px solid #14532d;
+      color: #052e16;
+      font-weight: 800;
+    }
+    .mc-btn-green:active { transform: translateY(2px); border-bottom-width: 2px; }
+    .mc-btn-stone {
+      background: #3f3f46;
+      border-top: 2px solid #71717a;
+      border-left: 2px solid #52525b;
+      border-right: 2px solid #27272a;
+      border-bottom: 3px solid #18181b;
+    }
+    .mc-btn-stone:active { transform: translateY(1px); }
+    .hotbar-slot {
+      width: 42px; height: 42px;
+      background: rgba(39, 39, 42, 0.85);
+      border: 2px solid #52525b;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.6);
+    }
+    .hotbar-slot.active {
+      border: 3px solid #facc15;
+      background: rgba(63, 63, 70, 0.95);
+      transform: scale(1.08);
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(0,0,0,0.25); }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #4ade80; }
+  </style>
+</head>
+<body class="text-stone-100">
+  <canvas id="game-canvas"></canvas>
+
+  <!-- 中心准星 -->
+  <div id="crosshair" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 pointer-events-none hidden">
+    <div class="w-5 h-5 relative opacity-80">
+      <div class="absolute top-1/2 left-0 right-0 h-[2px] -translate-y-1/2 bg-white shadow"></div>
+      <div class="absolute left-1/2 top-0 bottom-0 w-[2px] -translate-x-1/2 bg-white shadow"></div>
+    </div>
+  </div>
+
+  <!-- 顶部 HUD -->
+  <header id="hud-top" class="fixed top-2 left-2 right-2 z-20 flex items-center justify-between gap-2 pointer-events-none">
+    <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+      <button id="btn-levels" class="mc-panel mc-btn-stone px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm font-bold text-emerald-300">
+        <span>🗺️</span><span id="hud-unit-label" class="max-w-[105px] sm:max-w-[180px] truncate">选世界</span>
+      </button>
+      <button id="btn-wordlist" class="mc-panel mc-btn-stone px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs sm:text-sm font-bold text-amber-300 hidden sm:flex items-center gap-1">
+        <span>📖</span><span>图鉴</span>
+      </button>
+    </div>
+
+    <div class="mc-panel px-2.5 py-1 sm:px-4 sm:py-1.5 rounded-lg flex items-center gap-2 sm:gap-4 text-xs sm:text-sm pointer-events-auto">
+      <div class="flex items-center gap-1" title="挖掘进度">
+        <span class="text-emerald-400">🟩</span>
+        <span id="hud-progress" class="font-bold text-white">0/15</span>
+      </div>
+      <div class="flex items-center gap-0.5" title="生命值">
+        <span id="hud-hearts" class="tracking-tight">❤️❤️❤️❤️</span>
+      </div>
+      <div class="flex items-center gap-1" title="经验值">
+        <span class="text-lime-400">✨</span>
+        <span id="hud-score" class="font-bold text-lime-300">0</span>
+      </div>
+      <div id="hud-combo-wrap" class="hidden items-center gap-1 text-amber-300 font-bold">
+        <span id="hud-combo">x0</span>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 pointer-events-auto">
+      <button id="btn-speech" class="mc-panel mc-btn-stone w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-sm sm:text-base" title="朗读开关">🔊</button>
+      <button id="btn-sound" class="mc-panel mc-btn-stone w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-sm sm:text-base" title="音效开关">🎵</button>
+    </div>
+  </header>
+
+  <!-- 移动端左下角虚拟摇杆 + 右下角跳跃键 -->
+  <div id="touch-controls" class="fixed inset-x-0 bottom-24 z-20 px-3 flex items-end justify-between pointer-events-none hidden">
+    <div id="joystick-base" class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-black/35 border-2 border-white/25 relative pointer-events-auto touch-none flex items-center justify-center">
+      <div id="joystick-knob" class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/55 border-2 border-white shadow-lg"></div>
+    </div>
+    <div class="flex flex-col items-end gap-2 pointer-events-auto">
+      <button id="btn-jump" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-black/40 border-2 border-white/30 text-white font-bold text-xs flex flex-col items-center justify-center active:scale-95">
+        <span class="text-lg">⬆️</span><span>跳跃</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 底部物品快捷栏 + 题目提示 -->
+  <div id="bottom-dock" class="fixed bottom-2 left-2 right-2 sm:left-1/2 sm:-translate-x-1/2 sm:w-auto sm:min-w-[440px] sm:max-w-[680px] z-20 hidden pointer-events-none flex flex-col items-center gap-1.5">
+    <!-- 题目木牌 -->
+    <div class="w-full mc-panel rounded-xl px-3.5 py-2 sm:px-5 sm:py-2.5 flex items-center justify-between gap-3 pointer-events-auto" style="background: rgba(66, 40, 20, 0.92); border-color: #925b2d;">
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-2 text-[10px] sm:text-xs text-amber-200/90">
+          <span>⛏️ 自由探索世界 · 挖出对应英文矿石</span>
+          <span id="prompt-pos" class="px-1.5 py-0.5 rounded bg-black/40 text-emerald-300 font-mono text-[10px]"></span>
+        </div>
+        <div id="prompt-meaning" class="text-sm sm:text-lg font-extrabold text-white truncate">准备探索...</div>
+      </div>
+      <button id="btn-replay-voice" class="shrink-0 mc-btn-stone w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-sm sm:text-base" title="重听发音">🔊</button>
+    </div>
+
+    <!-- 我的世界快捷物品栏 (1:钻石镐挖矿答题, 2-5:放置方块建造) -->
+    <div class="flex items-center gap-1.5 pointer-events-auto bg-black/55 px-2 py-1 rounded-xl border border-stone-600">
+      <button data-tool="pickaxe" class="hotbar-slot active rounded flex flex-col items-center justify-center text-xs" title="钻石镐 (挖矿)">
+        <span class="text-lg leading-none">⛏️</span><span class="text-[9px] text-cyan-300">挖矿</span>
+      </button>
+      <button data-tool="grass" class="hotbar-slot rounded flex flex-col items-center justify-center text-xs" title="放置草方块">
+        <span class="text-lg leading-none">🟩</span><span class="text-[9px] text-lime-300">草块</span>
+      </button>
+      <button data-tool="wood" class="hotbar-slot rounded flex flex-col items-center justify-center text-xs" title="放置橡木块">
+        <span class="text-lg leading-none">🪵</span><span class="text-[9px] text-amber-300">橡木</span>
+      </button>
+      <button data-tool="stone" class="hotbar-slot rounded flex flex-col items-center justify-center text-xs" title="放置圆石">
+        <span class="text-lg leading-none">🪨</span><span class="text-[9px] text-stone-300">圆石</span>
+      </button>
+      <button data-tool="torch" class="hotbar-slot rounded flex flex-col items-center justify-center text-xs" title="放置火把">
+        <span class="text-lg leading-none">🔥</span><span class="text-[9px] text-yellow-300">火把</span>
+      </button>
+      <div class="hidden sm:block text-[10px] text-stone-300 pl-2 pr-1">
+        WASD移动 · 拖拽视角 · 点击挖/放方块
+      </div>
+    </div>
+  </div>
+
+  <!-- 关卡选择弹窗 -->
+  <div id="modal-levels" class="fixed inset-0 z-30 flex items-center justify-center p-2.5 sm:p-5 bg-black/75 backdrop-blur-sm">
+    <div class="mc-panel w-full max-w-4xl max-h-[90vh] rounded-xl overflow-hidden flex flex-col">
+      <div class="bg-gradient-to-r from-emerald-800 via-green-800 to-teal-800 px-4 py-3.5 sm:px-6 sm:py-5 border-b-4 border-emerald-950 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h1 class="text-lg sm:text-2xl font-black text-white drop-shadow flex items-center gap-2">
+            <span>⛏️</span><span>初中2500词 · 我的世界互动版</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-emerald-100/90 mt-0.5">自由走动、转视角、挖矿与建造！15 关共 2,514 词，手机平板触控全适配</p>
+        </div>
+        <div class="shrink-0 text-right">
+          <div class="text-[11px] sm:text-xs text-amber-200">成就星数</div>
+          <div class="text-base sm:text-xl font-black text-amber-300">⭐ <span id="total-stars">0</span> / 45</div>
+        </div>
+      </div>
+
+      <div class="px-4 py-2.5 sm:px-6 bg-stone-900/90 border-b-2 border-stone-700 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+        <div class="flex items-center gap-2">
+          <span class="text-stone-300 font-semibold">每关词数:</span>
+          <button data-qcount="10" class="qcount-btn px-2.5 py-1 rounded bg-stone-700 text-stone-200 border border-stone-500">10词</button>
+          <button data-qcount="15" class="qcount-btn px-2.5 py-1 rounded bg-emerald-600 text-white font-bold border border-emerald-300">15词</button>
+          <button data-qcount="25" class="qcount-btn px-2.5 py-1 rounded bg-stone-700 text-stone-200 border border-stone-500">25词</button>
+        </div>
+        <button id="btn-open-mistakes" class="px-3 py-1 rounded bg-rose-700/80 border border-rose-400 text-white font-bold hover:brightness-110 active:scale-95 transition flex items-center gap-1">
+          <span>📕</span><span>错词合成台 (<span id="mistake-count">0</span>)</span>
+        </button>
+      </div>
+
+      <div id="levels-grid" class="p-3 sm:p-5 overflow-y-auto custom-scroll grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5 bg-stone-950/60"></div>
+    </div>
+  </div>
+
+  <!-- 词表弹窗 -->
+  <div id="modal-wordlist" class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-5 bg-black/80">
+    <div class="mc-panel w-full max-w-2xl max-h-[85vh] rounded-xl overflow-hidden flex flex-col">
+      <div class="px-4 py-3 sm:px-5 sm:py-4 bg-stone-800 border-b-2 border-stone-600 flex items-center justify-between">
+        <div>
+          <h2 id="wordlist-title" class="text-base sm:text-lg font-bold text-emerald-300">单元词表</h2>
+          <p id="wordlist-sub" class="text-xs text-stone-400"></p>
+        </div>
+        <button id="btn-close-wordlist" class="mc-btn-stone w-8 h-8 rounded flex items-center justify-center">✕</button>
+      </div>
+      <div id="wordlist-body" class="p-3 sm:p-4 overflow-y-auto custom-scroll space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- 错词本弹窗 -->
+  <div id="modal-mistakes" class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-5 bg-black/80">
+    <div class="mc-panel w-full max-w-2xl max-h-[85vh] rounded-xl overflow-hidden flex flex-col">
+      <div class="px-4 py-3 sm:px-5 sm:py-4 bg-stone-800 border-b-2 border-stone-600 flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-rose-300">📕 错词合成台</h2>
+          <p class="text-xs text-stone-400">点击单词可发音，点击“重挖巩固”专项复习</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-practice-mistakes" class="mc-btn-green px-3 py-1.5 rounded text-xs sm:text-sm">重挖巩固</button>
+          <button id="btn-clear-mistakes" class="mc-btn-stone px-2.5 py-1.5 rounded text-xs text-stone-300">清空</button>
+          <button id="btn-close-mistakes" class="mc-btn-stone w-8 h-8 rounded flex items-center justify-center">✕</button>
+        </div>
+      </div>
+      <div id="mistakes-body" class="p-3 sm:p-4 overflow-y-auto custom-scroll space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- 结算弹窗 -->
+  <div id="modal-result" class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-5 bg-black/80">
+    <div class="mc-panel w-full max-w-md rounded-xl p-5 sm:p-7 text-center">
+      <div id="result-icon" class="text-5xl mb-2">💎</div>
+      <h2 id="result-title" class="text-xl sm:text-2xl font-black text-emerald-300">世界探索通关！</h2>
+      <p id="result-sub" class="text-xs sm:text-sm text-stone-300 mt-1 mb-4"></p>
+      <div id="result-stars" class="text-3xl tracking-widest mb-4">⭐⭐⭐</div>
+      <div class="grid grid-cols-3 gap-2 bg-stone-900/90 border border-stone-700 rounded-lg p-3 mb-5 text-xs sm:text-sm">
+        <div><div class="text-stone-400">经验值</div><div id="res-score" class="text-lg font-bold text-lime-300">0</div></div>
+        <div><div class="text-stone-400">准确率</div><div id="res-acc" class="text-lg font-bold text-amber-300">0%</div></div>
+        <div><div class="text-stone-400">最高连击</div><div id="res-combo" class="text-lg font-bold text-cyan-300">0</div></div>
+      </div>
+      <div id="result-wrong-box" class="hidden text-left bg-rose-950/60 border border-rose-500/40 rounded-lg p-3 mb-4 max-h-36 overflow-y-auto custom-scroll text-xs space-y-1"></div>
+      <div class="flex gap-2.5">
+        <button id="btn-res-levels" class="flex-1 py-2.5 rounded mc-btn-stone font-bold text-sm">选关</button>
+        <button id="btn-res-retry" class="flex-1 py-2.5 rounded mc-btn-stone text-emerald-300 font-bold text-sm">再探索一次</button>
+        <button id="btn-res-next" class="flex-1 py-2.5 rounded mc-btn-green text-sm">下一群系</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 浮动反馈 -->
+  <div id="toast-feedback" class="fixed top-16 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toast-inner" class="px-4 py-1.5 rounded-lg text-sm sm:text-base font-extrabold shadow-lg border-2"></div>
+  </div>
+
+  <script>
+    const VOCAB_UNITS = [{"id":1,"name":"Day 1 个人信息","words":[["actor","n.","演员","职业"],["actress","n.","女演员","职业"],["artist","n.","艺术家","职业"],["astronaut","n.","宇航员，航天员","职业"],["athlete","n.","运动员；健儿","职业"],["boss","n.","老板","职业"],["coach","n. & v.","教练；长途汽车；训练","职业"],["director","n.","导演；经理","职业"],["doctor","n.","医生；博士","职业"],["driver","n.","驾驶员，司机","职业"],["engineer","n.","工程师，设计师；技师","职业"],["farmer","n.","农人，农场主","职业"],["fireman","n.","（pl. firemen）消防队员","职业"],["general","n. & adj.","将军；一般的；普遍的","职业"],["guard","n. & v.","警卫；看守；守卫，保卫","职业"],["guide","n.","导游；指南","职业"],["host","n.","节目主持人；主人","职业"],["hostess","n.","女主持人；女主人，女房东","职业"],["job","n.","工作；职责","职业"],["nurse","n.","护士","职业"],["officer","n.","军官；官员","职业"],["pilot","n.","飞行员","职业"],["poet","n.","诗人","职业"],["police","n.","警察部门","职业"],["policeman","n.","（pl. policemen）男警察","职业"],["policewoman","n.","（pl. policewomen）女警察","职业"],["postman","n.","（pl. postmen）邮递员","职业"],["president","n.","主席；总统","职业"],["scientist","n.","科学家","职业"],["soldier","n.","军人，（尤指）士兵","职业"],["student","n.","学生","职业"],["teacher","n.","教师，老师","职业"],["work","v. & n.","劳动；从事……工作；工作，职业","职业"],["worker","n.","工作者；工人","职业"],["cartoon","n.","卡通片","兴趣爱好"],["chess","n.","国际象棋","兴趣爱好"],["collect","v.","收集，采集","兴趣爱好"],["draw","v.","描绘；画画","兴趣爱好"],["enjoy","v.","享受，喜爱","兴趣爱好"],["fan","n.","迷；风扇","兴趣爱好"],["favourite（= favorite）","adj. & n.","特别喜爱的（人或事物）","兴趣爱好"],["film","n.","电影","兴趣爱好"],["fun","n. & adj.","乐趣；有趣的","兴趣爱好"],["game","n.","游戏，运动，比赛项目","兴趣爱好"],["guitar","n.","吉他","兴趣爱好"],["hobby","n.","业余爱好","兴趣爱好"],["instruments","n.","器械；乐器","兴趣爱好"],["interest","n. & v.","兴趣，关注；使感兴趣，使关注","兴趣爱好"],["interesting","adj.","有趣的","兴趣爱好"],["like","v. & prep.","喜欢，喜爱；像","兴趣爱好"],["loves","v. & n.","爱；喜爱","兴趣爱好"],["magic","n. & adj.","魔法；魔术；有魔力的","兴趣爱好"],["movie","n.","电影","兴趣爱好"],["piano","n.","钢琴","兴趣爱好"],["sing","v.","唱歌","兴趣爱好"],["video","n.","录像带；录像","兴趣爱好"],["violin","n.","小提琴","兴趣爱好"],["write","v.","写字；写作","兴趣爱好"],["able","adj.","能够；有才能的","成长经历"],["achieve","v.","实现；完成","成长经历"],["adult","n. & adj.","成年人（的）","成长经历"],["age","n.","年龄；时代","成长经历"],["alone","adj. & adv.","独自；单独","成长经历"],["become","v.","开始变得，变成","成长经历"],["birth","n.","出生","成长经历"],["born","v.","出生","成长经历"],["bully","n. & v.","横行霸道者；恐吓，胁迫","成长经历"],["challenge","v. & n.","挑战","成长经历"],["chance","n.","机会；可能性","成长经历"],["change","v. & n.","变化","成长经历"],["choice","n.","选择；选择权","成长经历"],["complete","adj. & v.","完整的；完成；完成；结束","成长经历"],["decide","v.","决定","成长经历"],["dream","n. & v.","梦；梦想；做梦；梦想","成长经历"],["during","prep.","在……期间","成长经历"],["experience","n. & v.","经验；阅历；经历；体会","成长经历"],["fail","v.","失败；不及格","成长经历"],["fear","v. & n.","害怕，惧怕","成长经历"],["finish","v.","完成；结束","成长经历"],["future","n. & adj.","将来，未来；将来的","成长经历"],["get","v.","去取；得到","成长经历"],["graduate","n.","大学毕业生","成长经历"],["graduate","v.","大学毕业；逐渐发展","成长经历"],["grow","v.","生长；发育；逐渐变得","成长经历"],["have","v.","有；患病；经历","成长经历"],["hope","v. & n.","希望","成长经历"],["junior","adj.","地位低下的；青少年的","成长经历"],["life","n.","生命；一生","成长经历"],["live","v.","居住；生活","成长经历"],["mention","v.","提到，说到","成长经历"],["mistake","n.","错误","成长经历"],["move","v. & n.","搬家；移动","成长经历"],["name","n. & v.","名字，名称；给……取名","成长经历"],["pressure","n.","压力；要求","成长经历"],["punish","v.","惩罚","成长经历"],["realise（= realize）","v.","意识到；实现","成长经历"],["recognise（= recognize）","v.","认出；承认；认可","成长经历"],["remain","v.","剩余，遗留；仍然是","成长经历"],["require","v.","需要；要求","成长经历"],["rich","adj.","富有的；富饶的","成长经历"],["rise","v.","增加；上升","成长经历"],["scare","v. & n.","惊吓；（使）害怕；恐慌；惊吓","成长经历"],["secret","n. & adj.","秘密；秘诀；秘密的","成长经历"],["see","v.","看见；遇见；看望；明白","成长经历"],["shut","v.","关闭，关上","成长经历"],["similar","adj.","相像的，类似的","成长经历"],["socialism","n.","社会主义","成长经历"],["spare","adj. & v.","空闲的；备用的；留出；不吝惜","成长经历"],["special","n. & adj.","特别活动，特制产品；特别的","成长经历"],["stand","v.","站立；站起来；忍受","成长经历"],["stay","v.","停留；保持","成长经历"],["stress","n.","精神压力；压力","成长经历"],["succeed","v.","成功","成长经历"],["suffer","v.","受苦；遭受","成长经历"],["survey","n.","民意调查；测量","成长经历"],["talent","n.","天才；天赋","成长经历"],["teenage","adj.","青少年的","成长经历"],["think","v.","认为；想，思考","成长经历"],["throw","v.","扔，投，掷","成长经历"],["together","adv.","在一起，共同","成长经历"],["true","adj.","确实的；真正的；忠诚的","成长经历"],["use","v.","使用","成长经历"],["vote","v. & n.","投票","成长经历"],["want","v.","想要；需要","成长经历"],["way","n.","方式；路线，道路","成长经历"],["worse","adj. & adv.","更差/坏（的）","成长经历"],["worst","adj. & adv.","（bad 和 badly 的最高级）最差/坏（的）","成长经历"],["youth","n.","青年时期；年轻人","成长经历"],["active","adj.","积极的","外貌与性格"],["beautiful","adj.","美丽的，美好的；很好的","外貌与性格"],["brave","adj.","勇敢的","外貌与性格"],["careful","adj.","小心，注意；慎重的","外貌与性格"],["careless","adj.","粗心的；不关心的","外貌与性格"],["character","n.","性格；人物，角色","外貌与性格"],["clever","adj.","聪颖的","外貌与性格"],["confidence","n.","信心，信任；把握","外貌与性格"],["courage","n.","勇气","外貌与性格"],["creative","adj.","有创造力的；创造性的","外貌与性格"],["curious","adj.","求知欲强的，好奇的","外貌与性格"],["cute","adj.","可爱的","外貌与性格"],["energetic","adj.","精力充沛的","外貌与性格"],["fat","adj.","肥的，肥胖的","外貌与性格"],["friendly","adj.","友好的","外貌与性格"],["handsome","adj.","英俊的","外貌与性格"],["height","n.","身高；高度","外貌与性格"],["honest","adj.","诚实的","外貌与性格"],["humour（= humor）","n.","幽默","外貌与性格"],["kind","adj. & n.","体贴的；友好的；种类","外貌与性格"],["lazy","adj.","懒惰的","外貌与性格"],["lively","adj.","精力充沛的；鲜艳的","外貌与性格"],["mean","adj. & v.","吝啬的；意思是；打算","外貌与性格"],["medium","adj.","中等的","外貌与性格"],["old","adj.","老的；陈旧的","外貌与性格"],["pale","adj.","苍白的","外貌与性格"],["patient","adj. & n.","有耐心的；病人","外貌与性格"],["positive","adj.","积极乐观的；积极的；正面的","外貌与性格"],["proud","adj.","骄傲的，自豪的","外貌与性格"],["short","adj.","短的；个子矮的","外貌与性格"],["shy","adj.","羞怯的","外貌与性格"],["silly","adj.","愚蠢的，傻的","外貌与性格"],["slim","adj.","苗条的","外貌与性格"],["smart","adj.","聪明的","外貌与性格"],["strict","adj.","严格的","外貌与性格"],["strong","adj.","强壮的；强烈的","外貌与性格"],["tall","adj.","高的；有……高","外貌与性格"],["thin","adj.","瘦的；薄的","外貌与性格"],["ugly","adj.","丑陋的","外貌与性格"],["wear","v.","穿，戴","外貌与性格"],["weigh","v.","有……重；称重量","外貌与性格"],["weight","n.","重量，分量","外貌与性格"],["wise","adj.","明智的；高明的","外貌与性格"],["young","adj.","幼小的；年轻的","外貌与性格"],["afraid","adj.","担心；害怕","情绪与情感"],["amazing","adj.","令人大为惊奇的","情绪与情感"],["angry","adj.","愤怒的，生气的","情绪与情感"],["awful","adj.","很坏的；可怕的","情绪与情感"],["boring","adj.","没趣的","情绪与情感"],["calm","adj.","镇静的，沉着的","情绪与情感"],["comfortable","adj.","舒适的；愉快放松的","情绪与情感"],["crazy","adj.","疯狂的；迷恋的","情绪与情感"],["disappoint","v.","使失望","情绪与情感"],["excellent","adj.","极好的；好极了","情绪与情感"],["excited","adj.","激动的，兴奋的","情绪与情感"],["exciting","adj.","令人激动的","情绪与情感"],["familiar","adj.","熟悉的，常见的，常听说的","情绪与情感"],["fantastic","adj.","极好的，了不起的","情绪与情感"],["feel","v.","觉得，感到","情绪与情感"],["feeling","n.","感觉；想法；情感","情绪与情感"],["funny","adj.","滑稽的","情绪与情感"],["glad","adj.","高兴；感激；乐意","情绪与情感"],["good","adj.","好的；令人满意的","情绪与情感"],["happy","adj.","快乐的；使人高兴的","情绪与情感"],["hard","adj. & adv.","坚固的；艰难的；努力地","情绪与情感"],["hate","v.","厌恶；憎恨","情绪与情感"],["joy","n.","高兴；乐趣","情绪与情感"],["lonely","adj.","孤独的，寂寞的","情绪与情感"],["lovely","adj.","可爱的；迷人的；令人愉快的","情绪与情感"],["mad","adj.","疯的；气愤的","情绪与情感"],["miss","v.","思念；错过","情绪与情感"],["negative","adj.","消极的；有害的","情绪与情感"],["nervous","adj.","焦虑的","情绪与情感"],["nice","adj.","令人愉快的，宜人的","情绪与情感"],["pity","n. & v.","同情；遗憾","情绪与情感"],["pleasure","n.","高兴，愉快","情绪与情感"],["poor","adj.","贫穷的，清贫的","情绪与情感"],["popular","adj.","受欢迎的；普遍的","情绪与情感"],["regret","v. & n.","遗憾，懊悔","情绪与情感"],["sad","adj.","（令人）悲哀的，（令人）难过的","情绪与情感"],["satisfy","v.","使满意","情绪与情感"],["serious","adj.","认真的；严肃的；严重的","情绪与情感"],["shame","n.","羞耻；让人遗憾的事；丢脸","情绪与情感"],["shock","n. & v.","震惊；剧烈震动；使震惊","情绪与情感"],["sorry","excl. & adj.","很抱歉；难过","情绪与情感"],["strange","adj.","奇怪的；陌生的","情绪与情感"],["surprise","n. & v.","惊讶；使惊奇","情绪与情感"],["tired","adj.","疲倦的，疲劳的","情绪与情感"],["wonderful","adj.","精彩的，使人愉快的；令人赞叹的","情绪与情感"],["worry","v. & n.","担心，担忧","情绪与情感"]]},{"id":2,"name":"Day 2 社会生活","words":[["accident","n.","（交通）事故，意外遭遇；意外","交通"],["airport","n.","机场","交通"],["bike","n.","自行车","交通"],["boat","n.","小船","交通"],["borrow","v.","借，借用","交通"],["bus","n.","公共汽车","交通"],["car","n.","小汽车；火车车厢","交通"],["convenient","adj.","便利的，方便的","交通"],["corner","n.","拐角","交通"],["drive","v.","驾驶","交通"],["enter","v.","进入","交通"],["fast","adj. & adv.","快的，迅速的；快速","交通"],["fly","v. & n.","飞行；苍蝇","交通"],["hit","v.","击；碰撞","交通"],["hurry","v. & n.","急忙（做某事）；匆忙","交通"],["left","adj. & n.","左边的；左边","交通"],["park","v. & n.","停（车）；公园","交通"],["passenger","n.","乘客","交通"],["plane","n.","飞机","交通"],["quick","adj. & adv.","快的；敏捷的；迅速地","交通"],["railway","n.","铁路","交通"],["ride","v.","骑；搭乘","交通"],["right","adj. & n.","右边的；正确的；右边；权利","交通"],["road","n.","路，道路，公路","交通"],["run","v.","跑；经营","交通"],["rush","v. & n.","迅速移动；冲；匆忙","交通"],["ship","n.","（大）船，舰","交通"],["speed","n. & v.","速度；加速","交通"],["station","n.","站；所；局","交通"],["take","v.","乘坐；拿；需要……时间","交通"],["taxi","n.","出租车","交通"],["traffic","n.","交通，路上行驶的车辆","交通"],["train","n. & v.","火车；训练，培训","交通"],["truck","n.","卡车；敞篷车","交通"],["turn","v.","转弯；（使）变成","交通"],["underground","adj. & adv.","地下的；在地下","交通"],["underground","n.","地铁","交通"],["walk","v. & n.","行走，步行","交通"],["aid","n.","帮助","志愿服务"],["charity","n.","慈善机构","志愿服务"],["donate","v.","捐赠","志愿服务"],["help","v.","帮助，协助；促进","志愿服务"],["interview","v. & n.","采访；面试；面试；访谈","志愿服务"],["raise","v.","筹募；抚养","志愿服务"],["serve","v.","接待；服务；提供","志愿服务"],["service","v. & n.","提供服务；公共服务系统","志愿服务"],["voluntary","adj.","自愿的，志愿的","志愿服务"],["volunteer","n. & v.","志愿者；自愿做","志愿服务"],["admire","v.","欣赏；仰慕","榜样人物"],["aware","adj.","知道，意识到，明白","榜样人物"],["certain","adj.","确定；确信；某种","榜样人物"],["famous","adj.","著名的","榜样人物"],["great","adj.","美妙的；伟大的；巨大的","榜样人物"],["helpful","adj.","有用的，有益的；愿意帮忙的","榜样人物"],["hero","n.","英雄；男主人公","榜样人物"],["impossible","adj.","不可能的","榜样人物"],["likely","adj.","可能的，预料的","榜样人物"],["maybe","adv.","大概，可能","榜样人物"],["Mr（= Mr.）","abbr.","先生","榜样人物"],["Mrs（= Mrs.）","abbr.","太太，夫人","榜样人物"],["Ms（= Ms.）","abbr.","女士","榜样人物"],["necessary","adj.","必需的，必要的","榜样人物"],["online","adj. & adv.","在线的，联网的","榜样人物"],["personal","adj.","个人的，私人的","榜样人物"],["possible","adj.","可能","榜样人物"],["private","adj.","私人的；私有的","榜样人物"],["real","adj. & adv.","真实的；真的；真正的；非常，很","榜样人物"],["responsible","adj.","有责任","榜样人物"],["sir","n.","先生","榜样人物"],["worth","adj.","值得；有……价值","榜样人物"],["accept","v.","接受","人际交往"],["advice","n.","劝告，忠告，建议","人际交往"],["argue","v.","争吵","人际交往"],["behave","v.","举止，表现","人际交往"],["believe","v.","相信","人际交往"],["benefit","n. & v.","优势，成效；使受益；得益于","人际交往"],["call","v. & n.","称呼；打电话","人际交往"],["cancel","v.","取消，撤销，终止","人际交往"],["chat","v. & n.","聊天，闲谈","人际交往"],["choose","v.","选择，挑选；宁愿","人际交往"],["classmate","n.","同班同学","人际交往"],["communicate","v.","交流，沟通","人际交往"],["compare","v.","比较，对比","人际交往"],["congratulation","n.","祝贺，恭贺，贺词","人际交往"],["consider","v.","认为；仔细考虑","人际交往"],["conversation","n.","交谈，谈话","人际交往"],["co-operate（= cooperate）","v.","合作，协作","人际交往"],["couple","n.","两人，两件事物；（尤指）夫妻，情侣","人际交往"],["depend","v.","依靠，信赖，决定于","人际交往"],["doubt","v. & n.","怀疑；疑惑，疑问","人际交往"],["duty","n.","责任，义务；值班","人际交往"],["effect","n.","影响，结果；效果","人际交往"],["enemy","n.","敌人，仇人","人际交往"],["example","n.","实例；范例","人际交往"],["expert","n. & adj.","专家；经验丰富的","人际交往"],["express","v.","表示，表达","人际交往"],["fight","v. & n.","打斗；斗争","人际交往"],["find","v.","发现；找到","人际交往"],["fool","v. & n.","愚弄；蠢人，傻瓜","人际交往"],["friend","n.","朋友","人际交往"],["friendship","n.","友谊；友情","人际交往"],["gentleman","n.","（pl. gentlemen）君子；先生","人际交往"],["gift","n.","礼物，赠品；天赋","人际交往"],["give","v.","给；赠送；供给","人际交往"],["goodbye","excl.& n.","再见","人际交往"],["greet","v.","和（某人）打招呼，欢迎","人际交往"],["hear","v.","听见","人际交往"],["hello","excl.& n.","你好","人际交往"],["hi","excl.","喂，嗨","人际交往"],["honour（= honor）","v. & n.","尊重；荣誉","人际交往"],["hug","v. & n.","拥抱","人际交往"],["information","n.","信息，消息，情报","人际交往"],["introduce","v.","介绍","人际交往"],["joke","n. & v.","笑话，玩笑；开玩笑","人际交往"],["kiss","v. & n.","亲吻","人际交往"],["lady","n.","女士；淑女","人际交往"],["let","v.","允许，让","人际交往"],["madam","n.","夫人，女士","人际交往"],["marry","v.","（和某人）结婚，嫁，娶","人际交往"],["master","n. & v.","大师；能手；主人；掌握","人际交往"],["matter","n. & v.","事情，问题；要紧","人际交往"],["meet","v.","遇见","人际交往"],["Miss","n.","小姐，女士","人际交往"],["neighbour（= neighbor）","n.","邻居","人际交往"],["offer","v.","主动提出，自愿给予；提供","人际交往"],["OK","excl.","对，好；好了","人际交往"],["pardon","v. & excl.","原谅；请再说一遍","人际交往"],["partner","n.","配偶；搭档，同伴","人际交往"],["people","n.","人；人们","人际交往"],["person","n.","人，个人","人际交往"],["pick","v. & n.","挑选，选择","人际交往"],["pioneer","n. & v.","先锋；做先锋，倡导","人际交往"],["post","n. & v.","邮政；邮件；邮寄","人际交往"],["praise","v. & n.","赞扬，称赞","人际交往"],["pride","n.","自豪；自尊","人际交往"],["promise","v. & n.","许诺","人际交往"],["prove","v.","证明，证实","人际交往"],["provide","v.","提供，给予","人际交往"],["push","v.","推动；按","人际交往"],["quality","n.","质量，品质；人品","人际交往"],["receive","v.","收到","人际交往"],["recommend","v.","推荐，举荐，介绍；建议","人际交往"],["refuse","v.","拒绝","人际交往"],["relationship","n.","关系，联系","人际交往"],["reply","v. & n.","回复","人际交往"],["respect","v. & n.","尊敬，尊重","人际交往"],["say","v.","说","人际交往"],["seem","v.","好像，似乎，看来","人际交往"],["send","v.","发送；派遣","人际交往"],["shake","v. & n.","摇动","人际交往"],["share","v.","分享，共享","人际交往"],["situation","n.","形势，情况","人际交往"],["solve","v.","解决，处理","人际交往"],["sound","n. & v.","声音；听起来好像","人际交往"],["speak","v.","讲话","人际交往"],["star","n.","明星；星","人际交往"],["success","n.","成功","人际交往"],["suggest","v.","建议；推荐","人际交往"],["talk","v. & n.","谈话","人际交往"],["tell","v.","告诉","人际交往"],["treat","v. & n.","以……态度对待；招待；乐趣，款待","人际交往"],["trust","v. & n.","信任","人际交往"],["truth","n.","真相，实情，事实","人际交往"],["yes","excl.","（答话时表示正确或真实）","人际交往"],["abroad","adv.","在国外，到国外","国家与城市"],["area","n.","地区，地域","国家与城市"],["block","n.","街区","国家与城市"],["capital","n.","首都；大写字母；资本","国家与城市"],["China","n.","中国","国家与城市"],["Chinese","n. & adj.","汉语；中国人；中国的","国家与城市"],["citizen","n.","公民；居民","国家与城市"],["city","n.","城市","国家与城市"],["community","n.","社区；社团","国家与城市"],["country","n.","国家；乡村","国家与城市"],["countryside","n.","乡村，农村","国家与城市"],["earth","n.","世界，地球；陆地；泥土","国家与城市"],["foreign","adj.","外国的","国家与城市"],["government","n.","政府","国家与城市"],["nation","n.","国家，民族","国家与城市"],["place","n. & v.","位置，地点；放置","国家与城市"],["population","n.","人口，人口数量","国家与城市"],["position","n.","位置，地方","国家与城市"],["society","n.","社会；社团，协会","国家与城市"],["state","n. & v.","州；状态；陈述，说明","国家与城市"],["town","n.","城镇","国家与城市"],["village","n.","村庄","国家与城市"],["war","n.","战争","国家与城市"],["world","n.","世界，地球","国家与城市"]]},{"id":3,"name":"Day 3 学校生活","words":[["biology","n.","生物学","学习科目"],["chemistry","n.","化学","学习科目"],["English","n. & adj.","英语；英格兰（人）的，英语的","学习科目"],["geography","n.","地理（学）","学习科目"],["grammar","n.","语法","学习科目"],["history","n.","历史；历史课","学习科目"],["maths（= math）","n.","数学","学习科目"],["PE（= physical education；P.E.）","n.","体育（课）","学习科目"],["physics","n.","物理学","学习科目"],["science","n.","科学","学习科目"],["sentence","n.","句子","学习科目"],["subject","n.","学科；主题","学习科目"],["unit","n.","单位，单元","学习科目"],["word","n.","单词","学习科目"],["book","n. & v.","书；本子；预约，预订","学习用品"],["card","n.","卡片纸；卡片","学习用品"],["diary","n.","记事簿；日记，日记簿","学习用品"],["dictionary","n.","词典，字典","学习用品"],["eraser","n.","橡皮","学习用品"],["glue","n.","胶，胶水","学习用品"],["map","n.","地图","学习用品"],["notebook","n.","笔记本","学习用品"],["page","n.","（书刊或纸张的）页，面","学习用品"],["pen","n.","笔，钢笔","学习用品"],["pencil","n.","铅笔","学习用品"],["ruler","n.","直尺；统治者","学习用品"],["schoolbag","n.","书包","学习用品"],["belong","v.","应在（某处）","场所与设施"],["blackboard","n.","黑板","场所与设施"],["bright","adj. & adv.","明亮的；明亮地","场所与设施"],["build","v.","建筑，建造","场所与设施"],["building","n.","建筑物","场所与设施"],["chair","n.","椅子","场所与设施"],["class","n.","班级；课","场所与设施"],["classroom","n.","教室","场所与设施"],["college","n.","（英国）学院；（美国）大学","场所与设施"],["desk","n.","书桌，写字台；工作台","场所与设施"],["gym（= gymnasium /dʒɪmˈneɪziəm/）","n.","健身房，体育馆","场所与设施"],["hall","n.","礼堂，大厅","场所与设施"],["lab（= laboratory /ləˈbɒrətri/）","n.","实验室","场所与设施"],["library","n.","图书馆","场所与设施"],["office","n.","办公室，办公楼","场所与设施"],["playground","n.","操场","场所与设施"],["school","n.","（中、小）学校","场所与设施"],["seat","n. & v.","座位；就座","场所与设施"],["university","n.","（综合性）大学，高等学府","场所与设施"],["wall","n.","墙","场所与设施"],["activity","n.","活动","社团与活动"],["attend","v.","出席，参加","社团与活动"],["begin","v.","开始","社团与活动"],["best","adj. & adv.","最好的；最；最出色地","社团与活动"],["better","adj. & adv.","较好的；更好","社团与活动"],["camp","n. & v.","营地；露营","社团与活动"],["club","n.","俱乐部，社团","社团与活动"],["energy","n.","精力，活力；能量","社团与活动"],["event","n.","重要事情，大事；公开活动","社团与活动"],["group","n.","组，群","社团与活动"],["join","v.","加入","社团与活动"],["match","n. & v.","比赛；火柴；配对","社团与活动"],["meeting","n.","会议","社团与活动"],["member","n.","成员；会员","社团与活动"],["notice","n. & v.","注意；通知；注意到","社团与活动"],["party","n.","聚会，宴会；党派","社团与活动"],["picnic","n. & v.","野餐","社团与活动"],["race","n. & v.","赛跑；参加比赛","社团与活动"],["report","v. & n.","汇报；报道","社团与活动"],["team","n.","队伍","社团与活动"]]},{"id":4,"name":"Day 4 家庭生活","words":[["apple","n.","苹果","饮食"],["balance","n. & v.","均衡；使（在某物上）保持平衡","饮食"],["banana","n.","香蕉","饮食"],["bean","n.","豆，豆荚","饮食"],["beef","n.","牛肉","饮食"],["biscuit","n.","饼干","饮食"],["bread","n.","面包","饮食"],["breakfast","n.","早餐","饮食"],["butter","n.","黄油，奶油","饮食"],["cabbage","n.","卷心菜","饮食"],["cake","n.","蛋糕","饮食"],["candy","n.","糖果","饮食"],["carrot","n.","胡萝卜","饮食"],["cheese","n.","干酪，奶酪","饮食"],["chicken","n.","鸡肉；鸡","饮食"],["chip","n.","油炸土豆条，炸薯条","饮食"],["chocolate","n.","巧克力","饮食"],["coffee","n.","咖啡","饮食"],["cook","v. & n.","烹饪，烹调；厨师","饮食"],["cookie","n.","曲奇饼","饮食"],["corn","n.","玉米；谷物","饮食"],["cucumber","n.","黄瓜","饮食"],["delicious","adj.","美味的","饮食"],["diet","n.","日常饮食，日常食物","饮食"],["dining","n.","吃饭，进餐","饮食"],["dinner","n.","主餐；宴会","饮食"],["drink","n. & v.","饮料；喝","饮食"],["dumpling","n.","饺子","饮食"],["eat","v.","吃；吃饭","饮食"],["egg","n.","（用作食物的）禽蛋，（尤指）鸡蛋","饮食"],["feed","v.","给（人或动物）食物，喂养","饮食"],["food","n.","食物","饮食"],["fruit","n.","水果","饮食"],["full","adj.","满的；饱的","饮食"],["grape","n.","葡萄","饮食"],["hamburger","n.","汉堡包","饮食"],["honey","n.","蜂蜜","饮食"],["hungry","adj.","饥饿的","饮食"],["ice cream","n.","（一份）冰激凌","饮食"],["juice","n.","果汁","饮食"],["lemon","n.","柠檬","饮食"],["lunch","n.","午餐","饮食"],["meal","n.","一顿饭；一餐所吃的食物","饮食"],["meat","n.","肉类","饮食"],["menu","n.","菜单","饮食"],["milk","n.","（牛或羊等的）奶","饮食"],["mutton","n.","羊肉","饮食"],["noodle","n.","（常用复数 noodles）面条","饮食"],["oil","n.","石油；食用油","饮食"],["onion","n.","洋葱","饮食"],["pancake","n.","烙饼，薄饼","饮食"],["pear","n.","梨","饮食"],["pepper","n.","胡椒粉","饮食"],["pie","n.","果馅饼，果馅派","饮食"],["pizza","n.","比萨饼","饮食"],["pork","n.","猪肉","饮食"],["porridge","n.","麦片粥；粥，面糊","饮食"],["potato","n.","土豆","饮食"],["restaurant","n.","餐馆","饮食"],["rice","n.","大米","饮食"],["salad","n.","沙拉","饮食"],["salt","n.","盐","饮食"],["sandwich","n.","夹心面包片，三明治","饮食"],["smell","v. & n.","有……气味；闻到；气味","饮食"],["snack","n.","点心，小吃，快餐","饮食"],["soup","n.","汤","饮食"],["strawberry","n.","草莓","饮食"],["sugar","n.","食糖；一块方糖","饮食"],["sweet","n. & adj.","糖果；甜的","饮食"],["taste","n. & v.","味道；鉴赏力；尝","饮食"],["tea","n.","茶","饮食"],["thirsty","adj.","口渴的","饮食"],["tofu","n.","豆腐","饮食"],["tomato","n.","番茄，西红柿","饮食"],["vegetable","n.","蔬菜","饮食"],["water","n.","水","饮食"],["watermelon","n.","西瓜","饮食"],["yogurt（= yoghurt；yoghourt）","n.","酸奶","饮食"],["aunt","n.","姑母，姨母，伯母，婶母，舅母","家庭成员"],["baby","n.","婴儿","家庭成员"],["boy","n.","男孩","家庭成员"],["brother","n.","兄弟","家庭成员"],["child","n.","（pl. children）儿童，小孩","家庭成员"],["cousin","n.","堂/表兄（或弟、姊、妹）","家庭成员"],["daughter","n.","女儿","家庭成员"],["elder","n. & adj.","长者，长辈；年纪较长的","家庭成员"],["family","n.","家，家庭","家庭成员"],["father","n.","父亲，爸爸","家庭成员"],["girl","n.","女孩","家庭成员"],["grandfather","n.","（外）祖父","家庭成员"],["grandmother","n.","（外）祖母","家庭成员"],["husband","n.","丈夫","家庭成员"],["kid","n.","小孩","家庭成员"],["man","n.","（pl. men）男人；人","家庭成员"],["mother","n.","母亲，妈妈","家庭成员"],["parent","n.","父亲，母亲","家庭成员"],["relative","n.","亲戚","家庭成员"],["sister","n.","姐姐，妹妹","家庭成员"],["son","n.","儿子","家庭成员"],["uncle","n.","舅父，叔父，伯父，姑父，姨父","家庭成员"],["wife","n.","妻子","家庭成员"],["woman","n.","（pl. women）女人","家庭成员"],["bathroom","n.","浴室；洗手间","家务劳动"],["bed","n.","床","家务劳动"],["bedroom","n.","卧室","家务劳动"],["carry","v.","搬运；携带","家务劳动"],["clean","v. & adj.","打扫；干净的","家务劳动"],["condition","n.","条件；状况","家务劳动"],["dirty","adj.","肮脏的，污秽的","家务劳动"],["door","n.","门","家务劳动"],["housework","n.","家务劳动，家务事","家务劳动"],["kitchen","n.","厨房","家务劳动"],["light","n. & adj.","灯；光线；轻的","家务劳动"],["lock","v. & n.","锁上；锁","家务劳动"],["mess","n.","肮脏，杂乱；困境","家务劳动"],["room","n.","房间；空间","家务劳动"],["separate","v.","分开；（使）分离","家务劳动"],["sweep","v. & n.","打扫，清扫","家务劳动"],["table","n.","桌子","家务劳动"],["tidy","adj. & v.","整洁的；整理","家务劳动"],["top","n. & adj.","顶部；最高的","家务劳动"],["wash","v. & n.","洗","家务劳动"],["yard","n.","院子","家务劳动"],["advise","v.","建议","亲子沟通"],["care","v. & n.","担忧；关心；照顾；小心；忧虑","亲子沟通"],["cry","n. & v.","叫喊，叫声；哭；喊叫","亲子沟通"],["encourage","v.","鼓励","亲子沟通"],["excuse","n.","借口","亲子沟通"],["excuse","v.","原谅；为……辩解","亲子沟通"],["expect","v.","预料；期待","亲子沟通"],["explain","v.","解释，说明","亲子沟通"],["laugh","v. & n.","笑，发笑；笑声","亲子沟通"],["listen","v.","倾听","亲子沟通"],["mind","v. & n.","介意；关心；思想；头脑","亲子沟通"],["need","v. & n.","需要","亲子沟通"],["nod","v.","点头","亲子沟通"],["reason","n.","原因，理由","亲子沟通"],["remind","v.","提醒，使想起","亲子沟通"],["sense","n. & v.","感觉，意识；感觉到，意识到","亲子沟通"],["smile","v. & n.","微笑","亲子沟通"],["support","v. & n.","支持","亲子沟通"],["understand","v.","懂，理解","亲子沟通"],["wish","v. & n.","希望；祝愿；愿望，希望；祝愿","亲子沟通"],["add","v.","增加，添加","日常活动"],["asleep","adj.","睡着的","日常活动"],["awake","adj. & v.","醒着；（使）醒来","日常活动"],["blow","v.","吹","日常活动"],["boil","v.","煮沸，烧开","日常活动"],["bring","v.","带来，取来","日常活动"],["brush","v. & n.","刷净；刷子","日常活动"],["catch","v.","接住；抓住","日常活动"],["chore","n.","日常事务；乏味无聊的工作","日常活动"],["come","v.","来","日常活动"],["cover","v. & n.","遮盖；盖；覆盖物；封面","日常活动"],["cut","v.","切成","日常活动"],["daily","adj.","每日的，日常的","日常活动"],["do","v.","做，干；行动；从事","日常活动"],["down","adv. & prep.","向下；向下；沿着","日常活动"],["dress","n. & v.","连衣裙；衣服；穿衣服","日常活动"],["empty","adj. & v.","空的；倒空","日常活动"],["fill","v.","（使）充满，装满","日常活动"],["fix","v.","修理；安装","日常活动"],["go","v.","去，走","日常活动"],["hang","v.","悬挂，吊；下垂","日常活动"],["knock","v. & n.","敲，击；敲击声；敲击","日常活动"],["lie","v.","躺；平放；位于；撒谎","日常活动"],["look","v.","看；注意；看起来好像","日常活动"],["make","v.","制造；使成为","日常活动"],["mall","n.","购物商场","日常活动"],["mix","v. & n.","（使）混合，融合；混合；配料","日常活动"],["news","n.","新闻；消息","日常活动"],["prepare","v.","把……预备好；预备（饭菜）","日常活动"],["pull","v.","拉，拽，扯，拖","日常活动"],["put","v.","放；（在……上）书写；使处于","日常活动"],["relax","v.","放松","日常活动"],["repair","n. & v.","修理，修补","日常活动"],["shop","v. & n.","在商店购物；商店","日常活动"],["shower","n. & v.","淋浴","日常活动"],["sit","v.","坐","日常活动"],["start","v. & n.","开始；（使）发生；开头","日常活动"],["wake","v.","醒来","日常活动"]]},{"id":5,"name":"Day 5 节假日活动","words":[["account","n. & v.","账户；认为是，视为","旅游"],["ad","n.","广告","旅游"],["address","n. & v.","住址，地址；演讲；称呼","旅游"],["afford","v.","承担得起（后果）；买得起","旅游"],["arrive","v.","到达","旅游"],["bridge","n.","桥","旅游"],["camera","n.","照相机","旅游"],["central","adj.","在中心的，中央的","旅游"],["centre（= center）","n.","中心；中心区","旅游"],["direct","adj. & adv.","直接的；直率的；直接","旅游"],["cinema","n.","电影院","旅游"],["crowded","adj.","人多的，拥挤的","旅游"],["customer","n.","顾客，客户","旅游"],["east","n. & adj.","东，东方；东方的","旅游"],["farm","n. & v.","农场；种田","旅游"],["fashion","n.","流行款式；时尚","旅游"],["free","adj.","免费的；自由的","旅游"],["fresh","adj.","新鲜的；清新的","旅游"],["guest","n.","客人，宾客","旅游"],["hike","n. & v.","远足，徒步旅行","旅游"],["home town（= hometown）","n.","家乡，故乡","旅游"],["hotel","n.","旅馆","旅游"],["journey","n.","（尤指长途）旅行","旅游"],["kite","n.","风筝","旅游"],["land","n. & v.","陆地；着陆","旅游"],["landscape","n.","风景，景色","旅游"],["leave","v. & n.","离开；忘了带；假期，休假","旅游"],["list","n. & v.","名单，清单；列清单","旅游"],["lost","adj.","迷路的；失去的","旅游"],["market","n.","市场，集市","旅游"],["middle","n. & adj.","中间，中心；居中的","旅游"],["modern","adj.","现代的，当代的","旅游"],["museum","n.","博物馆","旅游"],["near","prep. & adj. & adv.","靠近；接近；距离近","旅游"],["new","adj.","新的，刚出现的","旅游"],["north","n. & adj.","北，北方；北方的","旅游"],["pack","v. & n.","包装；收拾（行李）；一包","旅游"],["passport","n.","护照","旅游"],["photo（= photograph /ˈfəʊtəɡrɑːf/）","n.","照片","旅游"],["picture","n.","图画；照片","旅游"],["plan","v. & n.","计划；安排","旅游"],["planet","n.","行星","旅游"],["play","v. & n.","玩耍；演奏；戏剧","旅游"],["reach","v. & n.","到达；波及范围","旅游"],["return","v. & n.","返回；退还","旅游"],["separate","adj.","单独的","旅游"],["south","n. & adj.","南，南方；南方的","旅游"],["space","n.","太空；空间","旅游"],["stamp","n.","邮票；印","旅游"],["store","n. & v.","商店；存储；贮藏","旅游"],["street","n.","大街，街道","旅游"],["supermarket","n.","超市","旅游"],["tent","n.","帐篷","旅游"],["theatre（= theater）","n.","戏院，剧场","旅游"],["ticket","n.","票","旅游"],["tour","n.","旅行；游览，参观","旅游"],["tourist","n.","游客","旅游"],["travel","v. & n.","旅行，游历","旅游"],["trip","n.","（尤指短程往返的）旅行，旅游","旅游"],["universe","n.","宇宙","旅游"],["view","n. & v.","风景；视线；看法；以……看待","旅游"],["visit","v. & n.","参观，访问","旅游"],["welcome","v. & n. & adj.","欢迎；受欢迎的","旅游"],["west","n. & adj.","西，西方；西方的","旅游"],["wonder","n. & v.","奇迹；惊奇；想知道","旅游"],["zoo","n.","动物园","旅游"],["birthday","n.","生日","节日"],["candle","n.","蜡烛","节日"],["celebrate","v.","庆祝；歌颂","节日"],["Christmas","n.","圣诞节","节日"],["count","v.","数数","节日"],["festival","n.","节日；节","节日"],["holiday","n.","假期","节日"],["vacation","n.","假期","节日"]]},{"id":6,"name":"Day 6 自然生态","words":[["animal","n.","动物","动植物"],["ant","n.","蚂蚁","动植物"],["bamboo","n.","竹子","动植物"],["bear","n. & v.","熊；承受","动植物"],["bee","n.","蜜蜂","动植物"],["bird","n.","鸟","动植物"],["butterfly","n.","蝴蝶","动植物"],["cat","n.","猫","动植物"],["cow","n.","奶牛","动植物"],["dog","n.","狗","动植物"],["dragon","n.","龙","动植物"],["duck","n.","鸭","动植物"],["eagle","n.","雕","动植物"],["elephant","n.","象","动植物"],["fish","n.","鱼","动植物"],["flower","n.","花","动植物"],["fox","n.","狐狸","动植物"],["giraffe","n.","长颈鹿","动植物"],["grass","n.","草","动植物"],["hen","n.","母鸡","动植物"],["horse","n.","马","动植物"],["insect","n.","昆虫","动植物"],["lay","v.","放置；下（蛋）","动植物"],["leaf","n.","叶子","动植物"],["lion","n.","狮子","动植物"],["monkey","n.","猴子","动植物"],["mouse","n.","（pl. mice）老鼠；鼠标","动植物"],["panda","n.","大熊猫","动植物"],["penguin","n.","企鹅","动植物"],["pet","n.","宠物","动植物"],["pig","n.","猪","动植物"],["plant","v. & n.","种植；植物；工厂","动植物"],["rabbit","n.","兔","动植物"],["rose","n.","玫瑰，蔷薇","动植物"],["shark","n.","鲨鱼","动植物"],["sheep","n.","（pl. sheep）绵羊","动植物"],["snake","n.","蛇","动植物"],["tail","n.","尾巴","动植物"],["tiger","n.","老虎","动植物"],["tree","n.","树，树木","动植物"],["whale","n.","鲸","动植物"],["wild","adj.","野生的","动植物"],["wing","n.","翅膀，翼","动植物"],["wolf","n.","狼","动植物"],["beach","n.","海滩，沙滩","自然景观"],["coast","n.","海岸，海滨","自然景观"],["desert","n.","沙漠","自然景观"],["forest","n.","森林","自然景观"],["hill","n.","山丘，小山","自然景观"],["hole","n.","洞，坑；开口","自然景观"],["ice","n.","冰","自然景观"],["island","n.","岛","自然景观"],["lake","n.","湖，湖泊","自然景观"],["moon","n.","月亮；月球","自然景观"],["mountain","n.","高山，山岳","自然景观"],["nature","n.","自然界；自然；本性","自然景观"],["ocean","n.","大海，海洋","自然景观"],["rainbow","n.","彩虹","自然景观"],["river","n.","河，江","自然景观"],["rock","n.","岩石","自然景观"],["sand","n.","沙子","自然景观"],["sea","n.","海，海洋","自然景观"],["sky","n.","天空","自然景观"],["soil","n.","土壤","自然景观"],["alive","adj.","活着；有生气","自然灾害"],["attack","n. & v.","袭击，攻击","自然灾害"],["burn","v.","燃烧；烧毁","自然灾害"],["cause","v. & n.","造成，引起；原因","自然灾害"],["danger","n.","危险","自然灾害"],["dangerous","adj.","有危险的，不安全的","自然灾害"],["dead","adj.","死的，失去生命的","自然灾害"],["death","n.","死，死亡；毁灭","自然灾害"],["deep","adj.","深的；纵深的","自然灾害"],["die","v.","死亡；灭亡","自然灾害"],["disaster","n.","灾难，灾害","自然灾害"],["earthquake","n.","地震","自然灾害"],["fire","n.","火；火灾","自然灾害"],["flood","n.","洪水","自然灾害"],["harm","v. & n.","伤害，损害","自然灾害"],["hide","v.","藏；躲避","自然灾害"],["kill","v.","杀死，弄死","自然灾害"],["risk","n. & v.","危险，风险；冒……的风险","自然灾害"],["storm","n.","暴风雨","自然灾害"],["survive","v.","生存；幸存，艰难度过","自然灾害"],["action","n.","行动","环境保护"],["bin","n.","垃圾箱","环境保护"],["dig","v.","掘（地）；寻找","环境保护"],["drop","v.","落下，掉下","环境保护"],["else","adv.","其他的","环境保护"],["environment","n.","环境","环境保护"],["factory","n.","工厂","环境保护"],["field","n.","田；场地","环境保护"],["gas","n.","气体","环境保护"],["ground","n.","地，地面","环境保护"],["human","adj. & n.","人的；人","环境保护"],["hunt","v.","搜寻；打猎","环境保护"],["lead","v.","导致；带路","环境保护"],["litter","n.","垃圾","环境保护"],["noise","n.","声音；噪声","环境保护"],["pollute","v.","污染","环境保护"],["pour","v.","倒出；倾泻","环境保护"],["power","n.","力量；能力；统治；权力","环境保护"],["protect","v.","保护","环境保护"],["recycle","v.","回收利用，再利用","环境保护"],["reduce","v.","减少","环境保护"],["rubbish","n.","垃圾","环境保护"],["save","v.","救；节省；攒钱；保存","环境保护"],["waste","n. & v.","浪费","环境保护"],["air","n.","空气","季节与天气"],["autumn","n.","秋天","季节与天气"],["clear","adj. & v.","晴朗的；清楚的；清理","季节与天气"],["climate","n.","气候","季节与天气"],["cloud","n.","云","季节与天气"],["cloudy","adj.","多云的","季节与天气"],["cold","adj. & n.","冷的；寒冷；感冒","季节与天气"],["cool","adj.","凉爽的；冷静的；绝妙的；酷的","季节与天气"],["dry","adj.","干燥的","季节与天气"],["fall","n. & v.","秋天；跌落，掉落","季节与天气"],["fog","n.","雾","季节与天气"],["freeze","v.","结冰","季节与天气"],["heat","n. & v.","热；温度；加热","季节与天气"],["hot","adj.","热的；辣的","季节与天气"],["lightning","n.","闪电","季节与天气"],["pretty","adv. & adj.","颇；很；漂亮的","季节与天气"],["rain","v. & n.","下雨；雨","季节与天气"],["season","n.","季，季节","季节与天气"],["shine","v.","发光，照耀","季节与天气"],["snow","n. & v.","雪；下雪","季节与天气"],["spring","n.","春天；泉","季节与天气"],["summer","n.","夏天","季节与天气"],["sun","n.","太阳；阳光","季节与天气"],["sunny","adj.","阳光充足的","季节与天气"],["thick","adj.","厚的；浓的","季节与天气"],["thunder","n. & v.","雷；打雷","季节与天气"],["warm","adj. & v.","温暖的；友好的；（使）温暖","季节与天气"],["weather","n.","天气","季节与天气"],["wet","adj.","潮湿的；下雨的","季节与天气"],["wind","n.","风","季节与天气"],["windy","adj.","多风的","季节与天气"],["winter","n.","冬天","季节与天气"]]},{"id":7,"name":"Day 7 事物属性","words":[["apartment","n.","公寓套房","名称"],["bag","n.","纸袋；手提包；一袋（的量）","名称"],["balloon","n.","气球","名称"],["bank","n.","银行；岸，河畔","名称"],["basket","n.","篮，篓，筐","名称"],["bath","n. & v.","洗澡；澡堂；浴盆；给……洗澡","名称"],["bell","n.","钟（声），铃（声）","名称"],["belt","n.","腰带，皮带","名称"],["board","n. & v.","板，木板；上船（或火车、飞机、公共汽车等）","名称"],["bottle","n.","（细颈）瓶子","名称"],["bowl","n.","碗","名称"],["box","n.","盒；一盒","名称"],["cap","n.","（尤指男用有帽舌的）便帽","名称"],["chalk","n.","（白色或彩色的）粉笔","名称"],["chopsticks","n.","[pl.] 筷子","名称"],["clothes","n.","[pl.] 衣服，服装","名称"],["coat","n.","外套，外衣","名称"],["cup","n.","杯子","名称"],["dish","n.","碟，盘；餐具；一道菜","名称"],["doll","n.","玩偶","名称"],["firework","n.","烟火","名称"],["flag","n.","旗","名称"],["flat","n. & adj.","公寓；平坦的","名称"],["floor","n.","楼层；地板","名称"],["fork","n.","餐叉","名称"],["fridge","n.","冰箱","名称"],["garden","n.","花园；园子","名称"],["gate","n.","大门；闸门","名称"],["glove","n.","（分手指的）手套","名称"],["hat","n.","（常指带檐的）帽子","名称"],["home","n. & adv.","家；房子；到家，在家","名称"],["house","n.","房子","名称"],["jacket","n.","夹克衫，短上衣","名称"],["jeans","n.","[pl.] 牛仔裤","名称"],["knife","n.","刀","名称"],["lamp","n.","灯","名称"],["letter","n.","信；字母","名称"],["lift","n. & v.","电梯；举起，抬高","名称"],["mirror","n.","镜子","名称"],["model","n.","模型；模特","名称"],["newspaper","n.","报纸","名称"],["object","n.","物品，东西；目的，目标","名称"],["oven","n.","烤箱，烤炉","名称"],["packet","n.","小件包裹","名称"],["phone","n.","电话","名称"],["plate","n.","盘子，碟子","名称"],["pocket","n.","衣袋，口袋","名称"],["postcard","n.","明信片","名称"],["pot","n.","锅","名称"],["product","n.","产品，制品","名称"],["rope","n.","绳索","名称"],["scarf","n.","围巾，披巾，头巾","名称"],["scissors","n.","[pl.] 剪刀","名称"],["screen","n.","银幕；屏幕","名称"],["shelf","n.","搁板，架子","名称"],["shirt","n.","（尤指男式）衬衫","名称"],["shoe","n.","鞋","名称"],["shorts","n.","[pl.] 短裤","名称"],["skirt","n.","女裙","名称"],["sock","n.","短袜","名称"],["sofa","n.","长沙发","名称"],["spoon","n.","勺，调羹","名称"],["stick","n. & v.","枝条；棍；粘贴；刺","名称"],["suit","n. & v.","西服；成套服装；合身","名称"],["sweater","n.","毛衣","名称"],["tap","n. & v.","水龙头；轻敲，轻拍","名称"],["tape","n.","磁带，录音带，录像带","名称"],["thing","n.","东西；物品","名称"],["tie","n. & v.","领带；捆，系","名称"],["toilet","n.","坐便器；厕所","名称"],["toy","n.","玩具","名称"],["trousers","n.","[pl.] 裤子","名称"],["T-shirt","n.","T 恤衫","名称"],["TV","n.","电视机","名称"],["umbrella","n.","伞，雨伞","名称"],["uniform","n.","制服，校服","名称"],["wallet","n.","钱包","名称"],["watch","n. & v.","手表；观看","名称"],["wheel","n.","车轮","名称"],["window","n.","窗，窗户，窗口","名称"],["big","adj.","大的","形状与尺寸"],["circle","n. & v.","圆圈；圈出；盘旋","形状与尺寸"],["double","adj. & v.","两倍的；加倍","形状与尺寸"],["far","adv. & adj.","远（的）","形状与尺寸"],["heavy","adj.","重的","形状与尺寸"],["high","adj.","高的；有某高度的","形状与尺寸"],["huge","adj.","巨大的，极多的","形状与尺寸"],["kilometre（= kilometer）","n.","千米","形状与尺寸"],["large","adj.","大的，大量的；大型号的","形状与尺寸"],["long","adj. & v.","长的；长期的；渴望","形状与尺寸"],["low","adj. & adv.","低的，矮的；低；低声地","形状与尺寸"],["mile","n.","英里","形状与尺寸"],["narrow","adj.","狭窄的","形状与尺寸"],["ring","n. & v.","环形物；戒指；打电话；响起铃声","形状与尺寸"],["round","adj. & adv. & prep.","圆形的；围绕","形状与尺寸"],["same","adj.","相同的","形状与尺寸"],["shape","n. & v.","形状；使成为……形状","形状与尺寸"],["size","n.","大小；尺码","形状与尺寸"],["small","adj.","小的；年幼的","形状与尺寸"],["square","n.","正方形；广场；平方","形状与尺寸"],["straight","adj. & adv.","直的；笔直地；直接","形状与尺寸"],["style","n.","方式；样式","形状与尺寸"],["tiny","adj.","极小的","形状与尺寸"],["whole","adj.","整体的，全部的","形状与尺寸"],["wide","adj.","宽的","形状与尺寸"],["black","n. & adj.","黑色（的）","颜色"],["blue","n. & adj.","蓝色（的）","颜色"],["brown","n. & adj.","棕色（的）；褐色（的）","颜色"],["colour（= color）","n.","颜色","颜色"],["dark","adj.","深色的；黑暗的","颜色"],["gold","n. & adj.","金色；金；金色的","颜色"],["green","n. & adj.","绿色（的）","颜色"],["grey（= gray）","n. & adj.","灰色；灰色的；昏暗的","颜色"],["orange","n. & adj.","橘黄色，橙子；柑橘；橘黄色的","颜色"],["pink","n. & adj.","粉红色（的）","颜色"],["purple","n. & adj.","紫色（的）","颜色"],["red","n. & adj.","红色（的）","颜色"],["silver","n. & adj.","银色；银；银器；银色的","颜色"],["white","n. & adj.","白色（的）","颜色"],["yellow","n. & adj.","黄色（的）","颜色"],["bill","n.","账单","数量与价格"],["bit","n.","小量","数量与价格"],["budget","n.","预算","数量与价格"],["buy","v.","购买，买","数量与价格"],["cash","n.","现金","数量与价格"],["cent","n.","分，分币","数量与价格"],["cheap","adj.","便宜的","数量与价格"],["coin","n.","硬币","数量与价格"],["cost","v. & n.","需付费；花费，价钱","数量与价格"],["dear","adj.","昂贵；亲爱的","数量与价格"],["dollar","n.","美元","数量与价格"],["every","det.","每一个，每个","数量与价格"],["expensive","adj.","昂贵的","数量与价格"],["half","n.","一半，半","数量与价格"],["kilo（= kilogramme；kilogram）","n.","千克，公斤","数量与价格"],["little","det. & pron. & adj. & adv.","不多的；小的；稍许","数量与价格"],["money","n.","钱","数量与价格"],["pair","n.","一双，一对","数量与价格"],["pay","v. & n.","付费；工资","数量与价格"],["per cent（= percent）","n.","百分之……","数量与价格"],["piece","n.","片，块；（文章、艺术品、音乐作品等）一件","数量与价格"],["pound","n.","英镑；磅","数量与价格"],["price","n.","价格","数量与价格"],["quarter","n.","四等份之一；一刻钟","数量与价格"],["sale","n.","特价销售；出售","数量与价格"],["sell","v.","出售；售价是……","数量与价格"],["set","v. & n.","放；布置；一组（类似的东西）","数量与价格"],["spend","v.","花费","数量与价格"],["ton","n.","吨","数量与价格"],["total","n. & adj.","总数；总的","数量与价格"],["trade","n. & v.","贸易，交易；做买卖，从事贸易","数量与价格"],["zero","n","um. 零","数量与价格"],["a.m.（= A.M.）","abbr.","上午","时间与日期"],["afternoon","n.","下午","时间与日期"],["ago","adv.","以前","时间与日期"],["always","adv.","总是；一直","时间与日期"],["calendar","n.","日历","时间与日期"],["century","n.","百年；世纪","时间与日期"],["clock","n.","时钟，钟","时间与日期"],["date","n.","日期；约会","时间与日期"],["day","n.","一天；白天","时间与日期"],["early","adj. & adv.","早期的；提前的；在早期；提早","时间与日期"],["end","n. & v.","结局；末端；结束；终止","时间与日期"],["era","n.","时代，年代","时间与日期"],["evening","n.","晚上，傍晚","时间与日期"],["everyday","adj.","每天的，每日发生的","时间与日期"],["for ever（= forever）","adv.","永远","时间与日期"],["hardly","adv.","几乎不，几乎没有","时间与日期"],["hour","n.","小时","时间与日期"],["last","det.","最后的；上一个的","时间与日期"],["late","adj. & adv.","迟到；近深夜的；迟，晚","时间与日期"],["minute","n.","分钟；一会儿","时间与日期"],["moment","n.","片刻，瞬间；时机","时间与日期"],["month","n.","月，月份","时间与日期"],["morning","n.","早晨，上午","时间与日期"],["never","adv.","从不，绝不","时间与日期"],["night","n.","夜晚；晚上","时间与日期"],["noon","n.","正午","时间与日期"],["now","adv.","现在，目前","时间与日期"],["o'clock","adv.","（表示整点）……点钟","时间与日期"],["often","adv.","时常；往往","时间与日期"],["once","adv. & conj.","一次；曾经；一旦","时间与日期"],["p.m.（= P.M.）","abbr.","下午","时间与日期"],["present","adj. & n.","当前的；现在；礼物","时间与日期"],["recent","adj.","近来的","时间与日期"],["seldom","adv.","不常，很少","时间与日期"],["sometimes","adv.","有时，间或","时间与日期"],["sudden","adj.","突然的","时间与日期"],["term","n.","学期","时间与日期"],["then","adv.","那时；后来；那么","时间与日期"],["time","n.","时间；时刻；次","时间与日期"],["today","adv. & n.","在今天，当今；今天；当今","时间与日期"],["tomorrow","adv. & n.","在明天；明天","时间与日期"],["tonight","adv. & n.","在今晚；今晚","时间与日期"],["usual","adj.","通常的，寻常的","时间与日期"],["week","n.","周，星期；一周","时间与日期"],["weekday","n.","周工作日","时间与日期"],["weekend","n.","周末","时间与日期"],["year","n.","年；年岁","时间与日期"],["yesterday","adv. & n.","在昨天；昨天","时间与日期"],["cotton","n.","棉花","材料与工艺"],["form","n. & v.","形式；类型；（使）形成","材料与工艺"],["glass","n.","玻璃；玻璃杯","材料与工艺"],["material","n.","布料；材料，原料","材料与工艺"],["paper","n.","纸，纸张","材料与工艺"],["plastic","adj. & n.","塑料的；塑料","材料与工艺"],["silk","n.","丝绸","材料与工艺"],["smooth","adj.","光滑的；顺利的","材料与工艺"],["soft","adj.","软的，柔软的","材料与工艺"],["stone","n.","石头","材料与工艺"],["surface","n.","表面","材料与工艺"],["wood","n.","木头，木柴；树林","材料与工艺"]]},{"id":8,"name":"Day 8 身心健康","words":[["aim","n. & v.","目的；瞄准；力求达到；目的是；瞄准","体育运动"],["award","n. & v.","奖，奖品，奖金；给予奖励","体育运动"],["badminton","n.","羽毛球运动","体育运动"],["ball","n.","球","体育运动"],["baseball","n.","棒球；棒球运动","体育运动"],["basketball","n.","篮球；篮球运动","体育运动"],["bat","n.","球拍","体育运动"],["beat","v. & n.","打败；节拍","体育运动"],["champion","n.","冠军","体育运动"],["cheer","v.","欢呼，喝彩","体育运动"],["climb","v.","攀爬","体育运动"],["compete","v.","竞争；对抗","体育运动"],["continue","v.","持续，继续存在","体育运动"],["exercise","n. & v.","锻炼","体育运动"],["final","adj. & n.","最终的；决赛","体育运动"],["football","n.","足球；足球运动","体育运动"],["goal","n.","球门；射门；目标","体育运动"],["hold","v.","抓住；举行；坚持住","体育运动"],["jog","v. & n.","慢跑","体育运动"],["jump","v. & n.","跳","体育运动"],["kick","v. & n.","踢","体育运动"],["lose","v.","输掉","体育运动"],["medal","n.","奖牌","体育运动"],["metre（= meter）","n.","米","体育运动"],["Olympic","adj.","奥林匹克运动会的","体育运动"],["ping-pong","n.","乒乓球运动","体育运动"],["pool","n.","游泳池；池塘","体育运动"],["prize","n.","奖，奖品","体育运动"],["row","v. & n.","划（船）；一排，一行","体育运动"],["safe","adj.","安全的","体育运动"],["safety","n.","安全","体育运动"],["shoot","v.","射击，发射；射门","体育运动"],["single","adj.","单一的，单个的","体育运动"],["skate","v.","滑冰","体育运动"],["ski","v. & adj. & n.","滑雪；滑雪的；滑雪板","体育运动"],["slow","adj.","缓慢的；低速的","体育运动"],["spirit","n.","情绪，心境；精神","体育运动"],["sport","n.","体育运动","体育运动"],["step","n. & v.","步伐；步骤；台阶；迈步，踩","体育运动"],["swim","v.","游泳","体育运动"],["tennis","n.","网球","体育运动"],["training","n.","训练，培训；锻炼","体育运动"],["victory","n.","胜利，成功","体育运动"],["volleyball","n.","排球运动","体育运动"],["win","v.","获胜","体育运动"],["winner","n.","优胜者","体育运动"],["ache","n.","疼痛","疾病与健康"],["arm","n. & v.","手臂；武装","疾病与健康"],["back","n. & adv.","背；回原处","疾病与健康"],["bad","adj.","坏的；严重的","疾病与健康"],["bleed","v.","流血，失血","疾病与健康"],["blind","adj.","失明的","疾病与健康"],["blood","n.","血","疾病与健康"],["body","n.","身体","疾病与健康"],["brain","n.","脑；智力","疾病与健康"],["breath","n.","呼吸的空气","疾病与健康"],["cancer","n.","癌症","疾病与健康"],["check","n. & v.","检查","疾病与健康"],["control","v. & n.","控制，支配；管理权，控制权","疾病与健康"],["cough","n. & v.","咳嗽","疾病与健康"],["deaf","adj.","聋的","疾病与健康"],["dentist","n.","牙科医生","疾病与健康"],["disease","n.","病，疾病","疾病与健康"],["ear","n.","耳朵","疾病与健康"],["emergency","n.","紧急情况","疾病与健康"],["eye","n.","眼睛","疾病与健康"],["face","n. & v.","脸；面对","疾病与健康"],["fever","n.","发烧，发热","疾病与健康"],["fine","adj.","健康的；美好的","疾病与健康"],["finger","n.","手指","疾病与健康"],["fit","adj. & v.","健康的；适合，合身","疾病与健康"],["flu","n.","流行性感冒，流感","疾病与健康"],["foot","n.","（pl. feet）脚","疾病与健康"],["hair","n.","头发","疾病与健康"],["hand","n.","手","疾病与健康"],["happen","v.","发生，出现；碰巧","疾病与健康"],["head","n. & v.","头；朝（某方向）行进","疾病与健康"],["health","n.","健康","疾病与健康"],["healthy","adj.","健康的；有益于健康的","疾病与健康"],["heart","n.","心；内心","疾病与健康"],["hospital","n.","医院","疾病与健康"],["hurt","v. & adj.","（使）受伤，疼痛；受伤的","疾病与健康"],["ill","adj.","有病；坏的","疾病与健康"],["illness","n.","疾病；病","疾病与健康"],["knee","n.","膝，膝盖","疾病与健康"],["leg","n.","腿","疾病与健康"],["medical","adj.","医疗的","疾病与健康"],["medicine","n.","医学；药","疾病与健康"],["mouth","n.","嘴，口","疾病与健康"],["neck","n.","颈，脖子；衣领","疾病与健康"],["normal","adj.","正常的，一般的","疾病与健康"],["nose","n.","鼻子","疾病与健康"],["pain","n.","疼痛","疾病与健康"],["pill","n.","药丸，药片","疾病与健康"],["press","v. & n.","按，压；报刊","疾病与健康"],["rest","v. & n.","休息；休息时间；其余；剩余部分","疾病与健康"],["shoulder","n. & v.","肩膀；承担","疾病与健康"],["sick","adj.","生病的，有病的；厌烦的","疾病与健康"],["sleep","v. & n.","睡觉","疾病与健康"],["sore","adj.","酸痛的","疾病与健康"],["spread","v.","蔓延；传播","疾病与健康"],["stomach","n.","胃，腹部","疾病与健康"],["temperature","n.","体温，温度","疾病与健康"],["terrible","adj.","非常严重的；可怕的","疾病与健康"],["throat","n.","喉咙","疾病与健康"],["tooth","n.","（pl. teeth）牙齿","疾病与健康"],["virus","n.","病毒","疾病与健康"],["weak","adj.","虚弱的；懦弱的","疾病与健康"],["well","adv. & adj. & excl.","好；健康；噢；啊","疾病与健康"],["wound","n.","伤，伤口","疾病与健康"],["wrong","adj. & adv.","有毛病；错误的；错误地","疾病与健康"],["X-ray","n.","X 光；X 光照片","疾病与健康"]]},{"id":9,"name":"Day 9 规则","words":[["absent","adj.","缺席，不在","家规与校规"],["agree","v.","同意","家规与校规"],["allow","v.","允许","家规与校规"],["avoid","v.","避免","家规与校规"],["break","v. & n.","（使）打破；弄坏；间歇，休息","家规与校规"],["follow","v.","遵循；跟随","家规与校规"],["line","n.","行，排","家规与校规"],["quiet","adj.","安静的","家规与校规"],["rule","n. & v.","规则；常规；统治","家规与校规"],["sign","n. & v.","标志；迹象；签字","家规与校规"],["silent","adj.","不说话的，沉默的","家规与校规"],["smoke","n. & v.","烟；抽烟","家规与校规"],["stop","v. & n.","停止；车站","家规与校规"],["voice","n.","嗓音","家规与校规"],["wait","v.","等待，等候","家规与校规"],["warn","v.","警告，告诫","家规与校规"],["against","prep.","违反，反对","法律法规"],["alarm","n. & v.","警报；使惊恐","法律法规"],["army","n.","军队","法律法规"],["case","n.","情况；实情","法律法规"],["cheat","v. & n.","欺骗；骗子","法律法规"],["cross","v.","横过，越过","法律法规"],["deal","n. & v.","协议，交易；对付，对待","法律法规"],["fair","adj.","合理的；公正的","法律法规"],["false","adj.","错误的；假的","法律法规"],["force","n. & v.","力，力量；强迫，迫使","法律法规"],["judge","n. & v.","法官；判断","法律法规"],["law","n.","法律","法律法规"],["lawyer","n.","律师","法律法规"],["object","v.","反对","法律法规"],["public","n. & adj.","民众；公开的；公众的","法律法规"],["steal","v.","偷，窃取","法律法规"]]},{"id":10,"name":"Day 10 语言学习","words":[["answer","n. & v.","答复，回答","学习方法"],["attention","n.","注意，专心","学习方法"],["average","adj. & n.","平均的；平均数","学习方法"],["basic","adj.","基本的，基础的","学习方法"],["common","adj.","常见的；共有的","学习方法"],["connect","v.","连接","学习方法"],["copy","n. & v.","复印件；复制；抄写","学习方法"],["correct","adj. & v.","正确的；纠正","学习方法"],["course","n.","课程","学习方法"],["degree","n.","度；程度；学位","学习方法"],["describe","v.","描述","学习方法"],["difference","n.","差别，差异","学习方法"],["discuss","v.","讨论","学习方法"],["education","n.","（尤指学校）教育","学习方法"],["exam","n.","考试","学习方法"],["grade","n.","等级；级别；年级；成绩","学习方法"],["homework","n.","（学生的）家庭作业","学习方法"],["key","adj. & n.","关键的；钥匙；关键","学习方法"],["know","v.","知道","学习方法"],["language","n.","语言","学习方法"],["learn","v.","学习，学会；得知；认识到","学习方法"],["lesson","n.","一节课；课；教训","学习方法"],["level","n.","程度；标准，水平；级别","学习方法"],["main","adj.","主要的，最重要的","学习方法"],["manage","v.","完成；能解决；管理","学习方法"],["mark","n. & v.","分数；标记；做记号；评分；表明","学习方法"],["meaning","n.","意义，意思","学习方法"],["method","n.","方法，办法，措施","学习方法"],["note","n. & v.","笔记；记录","学习方法"],["number","n.","数字","学习方法"],["pass","n. & v.","通过；及格","学习方法"],["point","n. & v.","观点；重点；目的；指","学习方法"],["practice","n.","实践；常规；练习","学习方法"],["primary","adj.","主要的；最初的；初等教育的","学习方法"],["problem","n.","难题，困难","学习方法"],["project","n.","项目，方案；专题研究","学习方法"],["pronounce","v.","发音","学习方法"],["proper","adj.","正确的；恰当的","学习方法"],["purpose","n.","目的，意图","学习方法"],["question","n.","问题，疑问","学习方法"],["read","v.","读；阅读","学习方法"],["record","n.","记录；唱片","学习方法"],["record","v.","记录","学习方法"],["result","n.","后果，结果","学习方法"],["review","v. & n.","复习；评论","学习方法"],["score","n. & v.","得分","学习方法"],["simple","adj.","简单的；朴素的","学习方法"],["skill","n.","技巧；技能","学习方法"],["speech","n.","演说，讲话，发言","学习方法"],["spell","v.","拼写","学习方法"],["standard","n. & adj.","标准，水平；标准的","学习方法"],["study","n. & v.","学习；研究","学习方法"],["task","n.","（尤指艰巨或令人厌烦的）任务，工作","学习方法"],["teach","v.","讲授；教；教导","学习方法"],["teamwork","n.","协同工作，配合","学习方法"],["test","n. & v.","测验","学习方法"],["translate","v.","翻译","学习方法"],["trouble","n. & v.","问题，苦恼；使烦恼；麻烦","学习方法"],["ability","n.","能力","学习习惯"],["aloud","adv.","大声地；出声地","学习习惯"],["difficult","adj.","困难的","学习习惯"],["easy","adj.","容易的","学习习惯"],["effort","n.","努力；尽力","学习习惯"],["focus","v. & n.","集中；中心点","学习习惯"],["forget","v.","忘记","学习习惯"],["guess","v.","猜测","学习习惯"],["habit","n.","习惯","学习习惯"],["keep","v.","保持；继续；保留","学习习惯"],["knowledge","n.","知识","学习习惯"],["rapid","adj.","迅速的，快速的","学习习惯"],["ready","adj.","准备好；愿意迅速做某事","学习习惯"],["remember","v.","记住","学习习惯"],["repeat","v.","重复；重做","学习习惯"],["suppose","v.","推断，料想","学习习惯"]]},{"id":11,"name":"Day 11 文学艺术","words":[["article","n.","文章","文学"],["background","n.","背景","文学"],["classic","n. & adj.","经典作品；典型的","文学"],["dialogue（= dialog）","n.","对话，对白","文学"],["emperor","n.","皇帝","文学"],["empress","n.","女皇","文学"],["god","n.","（God）上帝；神","文学"],["king","n.","君主，国王","文学"],["literature","n.","文学，文学作品","文学"],["magazine","n.","杂志，期刊","文学"],["novel","n.","（长篇）小说","文学"],["paragraph","n.","段落","文学"],["passage","n.","章节，段落","文学"],["poem","n.","诗歌","文学"],["prince","n.","王子","文学"],["princess","n.","公主","文学"],["publish","v.","出版，发行","文学"],["queen","n.","王后；女王","文学"],["story","n.","故事，小说","文学"],["text","n.","文本","文学"],["act","v.","行动；扮演","艺术"],["art","n.","艺术，美术","艺术"],["band","n.","流行音乐乐队","艺术"],["concert","n.","音乐会，演奏会","艺术"],["dance","n. & v.","舞蹈；跳舞","艺术"],["drama","n.","戏剧","艺术"],["music","n.","音乐，乐曲","艺术"],["opera","n.","歌剧；歌剧院","艺术"],["paint","v. & n.","用颜料画；油漆","艺术"],["role","n.","角色","艺术"],["song","n.","歌曲","艺术"],["stage","n.","舞台；阶段","艺术"]]},{"id":12,"name":"Day 12 传统文化","words":[["ask","v.","问；请求；要求","礼仪与习俗"],["busy","adj.","忙碌的","礼仪与习俗"],["culture","n.","文化，文明","礼仪与习俗"],["different","adj.","不同的","礼仪与习俗"],["divide","v.","分割；使分开","礼仪与习俗"],["instruction","n.","用法说明；指示，命令","礼仪与习俗"],["international","adj.","国际的","礼仪与习俗"],["invite","v.","邀请","礼仪与习俗"],["lend","v.","借给，借出","礼仪与习俗"],["local","adj. & n.","地方的，当地的；本地人","礼仪与习俗"],["loud","adj. & adv.","大声的，喧闹的；大声地","礼仪与习俗"],["luck","n.","幸运；运气","礼仪与习俗"],["manner","n.","方式，方法；[pl.] 礼貌，礼仪","礼仪与习俗"],["peace","n.","宁静，平静；和平","礼仪与习俗"],["please","excl. & v.","请；使满意","礼仪与习俗"],["polite","adj.","有礼貌的；客套的","礼仪与习俗"],["shout","v. & n.","呼喊","礼仪与习俗"],["side","n.","一边，一侧；侧面","礼仪与习俗"],["social","adj.","社会的","礼仪与习俗"],["symbol","n.","象征","礼仪与习俗"],["thank","v.","谢谢，感谢","礼仪与习俗"],["touch","v. & n.","触摸；触觉","礼仪与习俗"],["tradition","n.","传统","礼仪与习俗"],["wave","v. & n.","招手，摆手；波浪","礼仪与习俗"],["ancient","adj.","古老的","民间艺术"],["characteristic","adj. & n.","独特的；特征","民间艺术"],["folk","adj.","民俗的","民间艺术"],["kung fu","n.","功夫","民间艺术"],["lantern","n.","灯笼","民间艺术"],["palace","n.","宫殿","民间艺术"],["prefer","v.","较喜欢，喜欢……多于……","民间艺术"],["tower","n.","塔楼","民间艺术"]]},{"id":13,"name":"Day 13 科技创新","words":[["advantage","n.","有利条件；优点","科学技术"],["AI","abbr.","人工智能","科学技术"],["app","n.","应用程序","科学技术"],["click","v.","点击","科学技术"],["close","v.","关闭","科学技术"],["company","n.","公司；陪伴","科学技术"],["computer","n.","计算机，电脑","科学技术"],["digital","adj.","数码的","科学技术"],["download","v.","下载","科学技术"],["electronic","adj.","电子的","科学技术"],["email（= e-mail）","n. & v.","电子邮件；用电邮发送","科学技术"],["fact","n.","现实；事实","科学技术"],["forward","adv.","向前；进展","科学技术"],["increase","v.","增长，增加","科学技术"],["increase","n.","增长，增加","科学技术"],["Internet","n.","互联网，因特网","科学技术"],["keyboard","n.","键盘","科学技术"],["laptop","n.","笔记本电脑","科学技术"],["loss","n.","丧失；亏损；损失","科学技术"],["machine","n.","机器","科学技术"],["message","n.","信息，消息","科学技术"],["mobile","adj.","可移动的","科学技术"],["open","adj. & v.","开放的；张开的；打开","科学技术"],["operate","v.","操作；运转，工作","科学技术"],["order","n. & v.","命令；点餐；顺序","科学技术"],["organise（= organize）","v.","组织，筹备","科学技术"],["outside","prep. & adv.","在……外面；在外面","科学技术"],["part","n. & v.","部分；离开；分开","科学技术"],["print","v.","打印；印刷","科学技术"],["programme（= program）","n.","节目；计划，方案","科学技术"],["progress","n.","进步","科学技术"],["progress","v.","进步","科学技术"],["radio","n.","收音机","科学技术"],["robot","n.","机器人","科学技术"],["search","v. & n.","搜索，搜查","科学技术"],["technology","n.","科技","科学技术"],["tool","n.","工具","科学技术"],["website","n.","网站","科学技术"],["appear","v.","出现；似乎","创造发明"],["bottom","n. & adj.","底部，最下部；底部的","创造发明"],["business","n.","生意，商业","创造发明"],["create","v.","创造，创建；引起","创造发明"],["design","n. & v.","设计；构思；设计；计划","创造发明"],["develop","v.","发展","创造发明"],["discover","v.","发现","创造发明"],["electric","adj.","电的，电动的","创造发明"],["explore","v.","探索","创造发明"],["found","v.","创建","创造发明"],["front","n. & adj.","前面；前面的","创造发明"],["gun","n.","枪，炮","创造发明"],["idea","n.","想法，主意","创造发明"],["imagine","v.","想象，设想","创造发明"],["important","adj.","重要的","创造发明"],["improve","v.","改进，改善","创造发明"],["include","v.","包括，包含","创造发明"],["industry","n.","工业；行业","创造发明"],["influence","v. & n.","影响","创造发明"],["inside","prep.","在（或向）……内","创造发明"],["invent","v.","发明，创造","创造发明"],["opinion","n.","意见，想法，看法","创造发明"],["perfect","adj.","完美的","创造发明"],["perform","v.","表演","创造发明"],["period","n.","一段时间，时期","创造发明"],["produce","v.","生产，制造；出产","创造发明"],["research","n. & v.","研究","创造发明"],["rocket","n.","火箭","创造发明"],["show","v. & n.","展示；表明；节目；演出","创造发明"],["thought","n.","想法，看法，主意","创造发明"],["treasure","n. & v.","财富，珍宝；珍视","创造发明"],["try","v. & n.","努力；尝试","创造发明"],["value","v. & n.","重视，珍视；价值","创造发明"],["wealth","n.","财产，财富","创造发明"]]},{"id":14,"name":"Day 14 其他","words":[["actually","adv.","真实地，事实上","副词"],["again","adv.","再一次，又一次","副词"],["ahead","adv.","在前面；提前，预先","副词"],["almost","adv.","几乎，差不多","副词"],["already","adv.","已经，早已","副词"],["also","adv.","而且，此外，也","副词"],["anyway","adv.","尽管，即使这样","副词"],["anywhere","adv.","在任何地方","副词"],["away","adv.","离开，在（某距离）处","副词"],["enough","adv.，det.& pron.","足够（地）","副词"],["especially","adv.","尤其，特别，格外","副词"],["even","adv.","甚至","副词"],["ever","adv.","在任何时候，从来；曾经","副词"],["everywhere","adv.，pron. & conj.","处处，到处","副词"],["exactly","adv.","精确地，准确地","副词"],["here","adv.","在这里","副词"],["how","adv.","怎样，如何","副词"],["however","adv.","然而；不管多么；无论如何","副词"],["instead","adv.","代替，反而，却","副词"],["just","adv.","恰好；刚才；正要；只是","副词"],["later","adv.","后来","副词"],["least","adv. & det. & pron.","最小，最少；最小的，最少的","副词"],["nearly","adv.","几乎，差不多，将近","副词"],["next","adv. & adj. & n.","随后；下一个的；下一位","副词"],["no","excl. & adv. & det.","不；不；没有","副词"],["not","adv.","不，没有","副词"],["only","adv. & adj.","只有；仅有的","副词"],["out","adv. & prep.","出来；外出；缺少","副词"],["perhaps","adv.","可能，大概","副词"],["probably","adv.","很可能，大概","副词"],["quite","adv.","相当；十分；很","副词"],["rather","adv.","相当；相反","副词"],["really","adv.","真正地；确实","副词"],["somewhere","adv.","在某处，到某处","副词"],["soon","adv.","很快，马上；早","副词"],["still","adv.","还，还是，仍然","副词"],["sure","adv. & adj.","（表示同意）当然；确信，肯定","副词"],["there","adv.","（表示存在或发生）；在那里","副词"],["therefore","adv.","因此，所以","副词"],["too","adv.","太；也","副词"],["very","adv.","很，非常","副词"],["where","adv.","在哪里，到哪里","副词"],["why","adv.","为什么","副词"],["yet","adv.","还","副词"],["all","pron. & det.","所有，全部","代词"],["another","pron. & det.","又一，再一","代词"],["any","pron. & det.","任一；任何的，任一的","代词"],["anybody","pron.","任何人","代词"],["anyone","pron.","任何人","代词"],["anything","pron.","任何东西，任何事物","代词"],["both","pron. & det.","两个，两个都","代词"],["each","pron. & det.","各自，各个，每个","代词"],["either","pron. & det. & adv.","（两者中的）任何一个；也","代词"],["everybody","pron.","每人，人人，所有人","代词"],["everyone","pron.","每人，人人，所有人","代词"],["everything","pron.","所有事物，一切","代词"],["few","pron. & det. & adj.","很少人（或事物、地方）；不多，很少","代词"],["he","pron.","他（主格）","代词"],["her","pron. & det.","她（宾格）；她的","代词"],["hers","pron.","她的","代词"],["herself","pron.","她自己","代词"],["him","pron.","他（宾格）","代词"],["himself","pron.","他自己","代词"],["his","pron. & det.","他的","代词"],["I","pron.","我（主格）","代词"],["it","pron.","它","代词"],["its","det.","它的","代词"],["itself","pron.","它自己","代词"],["less","pron. & det.","较少的，更少的","代词"],["lot","pron. & det.","大量，许多","代词"],["many","pron. & det.","许多","代词"],["me","pron.","我（宾格）","代词"],["mine","pron.","我的","代词"],["more","pron. & det. & adv.","更多的；更","代词"],["most","pron. & det. & adv.","最多，最大；大多数；最","代词"],["much","pron. & det. & adv.","许多，大量；非常","代词"],["my","det.","我的","代词"],["myself","pron.","我自己","代词"],["neither","pron. & det. & adv.","两者都不；也不","代词"],["nobody","pron. & n.","没有人；小人物","代词"],["none","pron.","没有一个，毫无","代词"],["nothing","pron.","没有什么，没有一件东西","代词"],["other","pron. & adj.","另外，其他","代词"],["our","det.","我们的","代词"],["ours","pron.","我们的","代词"],["ourselves","pron.","我们自己","代词"],["own","pron. & adj. & v.","自己的；拥有","代词"],["plenty","pron. & adv.","大量","代词"],["several","pron. & det.","几个，数个","代词"],["she","pron.","她（主格）","代词"],["some","pron. & det.","有些；一些","代词"],["somebody","pron.","某人；重要人物","代词"],["someone","pron.","某人；重要人物","代词"],["something","pron.","某事，某物","代词"],["such","pron. & det.","这样的，那样的，类似的","代词"],["that","pron. & det.","那，那个","代词"],["their","det.","他们的，她们的，它们的","代词"],["theirs","pron.","他们的，她们的，它们的（所有物）","代词"],["them","pron.","他们，她们，它们（宾格）","代词"],["themselves","pron.","他们自己，她们自己，它们自己","代词"],["these","pron. & det.","这些","代词"],["they","pron.","他们，她们，它们（主格）","代词"],["this","pron. & det.","这，这个","代词"],["those","pron. & det.","那些","代词"],["us","pron.","我们（宾格）","代词"],["we","pron.","我们（主格）","代词"],["what","pron. & det.","什么","代词"],["whatever","pron. & det.","任何事物；无论什么","代词"],["which","pron. & det.","哪一个，哪些","代词"],["who","pron.","谁，什么人","代词"],["whom","pron.","谁，什么人（who 的宾格）","代词"],["whose","pron. & det.","谁的","代词"],["you","pron.","你，您，你们","代词"],["your","det.","你的，您的，你们的","代词"],["yours","pron.","你的，您的，你们的","代词"],["yourself","pron.","你自己，您自己","代词"],["about","prep. & adv.","关于；大约","介词"],["above","prep. & adv.","在……上面；超过；在上面；超过","介词"],["according to","prep.","依照","介词"],["across","prep.","横过；在……对面","介词"],["after","prep. & conj. & adv.","在……后；追赶；在……以后；后来","介词"],["along","prep.","沿着","介词"],["among","prep.","在……中","介词"],["around","prep. & adv.","围绕，环绕；大约；周围","介词"],["as","prep. & adv. & conj.","像；作为；如同；随着","介词"],["at","prep.","在（某处）；在（某时间或时刻）","介词"],["before","prep. & conj. & adv.","在……以前；以前","介词"],["behind","prep.","在……后面","介词"],["below","prep. & adv.","在……下面；低于；在下面","介词"],["beside","prep.","在旁边","介词"],["between","prep.","介于……之间","介词"],["by","prep.","靠近；在……之前；经过","介词"],["except","prep. & conj.","除……之外；除了","介词"],["for","prep. & conj.","给，对；为了；因为","介词"],["from","prep.","从……起；从……来","介词"],["in","prep. & adv.","在……中；穿/戴着；在里面","介词"],["into","prep.","到……里面；进入","介词"],["of","prep.","属于（某人），关于（某物）","介词"],["off","prep. & adv.","离开；从……去掉；离开（某处）；不工作；下班","介词"],["on","prep.","在……上；在（某一天）","介词"],["opposite","prep. & adj.","与……相对，在……对面；相反的；对面的","介词"],["over","prep. & adv.","在……上面；结束；穿过；多于","介词"],["past","prep. & n. & adj.","超过；过去；过去的","介词"],["through","prep. & adv.","以，凭借；穿过；通过","介词"],["to","prep. & n. & v.","朝；位于……方向 i；fi；iti；e marker（表示目的或意图）","介词"],["towards","prep.","朝，向；对于","介词"],["under","prep. & adv. & adj.","在……下面；少于；在下面；下面的","介词"],["up","prep. & adv.","在（较高位置）；向上，在上面","介词"],["upon","prep.","在……之上","介词"],["with","prep.","和；具有；使用","介词"],["within","prep. & adv.","在……内；在内部","介词"],["without","prep. & adv.","没有，缺乏","介词"],["although","conj.","虽然，尽管，即使；不过","连词"],["and","conj.","和；加；然后","连词"],["because","conj.","因为","连词"],["but","conj.","相反；然而","连词"],["if","conj.","如果；当","连词"],["nor","conj.& adv.","也不","连词"],["or","conj.","或者；也不；否则","连词"],["since","conj.，prep. & adv.","自……以后","连词"],["so","conj. & adv.","因此，所以；如此；很","连词"],["than","conj.& prep.","比","连词"],["though","conj. & adv.","虽然；不过；不过，可是","连词"],["unless","conj.","除非；如果不","连词"],["until（= till）","conj.& prep.","直到……为止","连词"],["when","conj. & adv.","当……时；什么时候；当时","连词"],["whenever","conj.","无论何时","连词"],["whether","conj.","是否","连词"],["while","conj. & n.","当……的时候；一段时间","连词"],["a","art.","一（人、事、物）","冠词"],["an","art.","一（人、事、物）","冠词"],["the","art.","（指已提到或易领会到的人或事物）","冠词"],["am","v.","有，存在；在","情态动词与 be 动词"],["are","v.","有，存在；在","情态动词与 be 动词"],["be","v.","有，存在；在","情态动词与 be 动词"],["can","modal v.","能，会；可以","情态动词与 be 动词"],["could","modal v.","能，可以；可能","情态动词与 be 动词"],["is","v.","有，存在；在","情态动词与 be 动词"],["may","modal v.","也许，可能；可以","情态动词与 be 动词"],["might","modal v.","可能；可以","情态动词与 be 动词"],["must","modal v.","必须","情态动词与 be 动词"],["shall","modal v.","将要，将会","情态动词与 be 动词"],["should","modal v.","应该；可以；可能","情态动词与 be 动词"],["will","modalv. & n.","要，会；意志","情态动词与 be 动词"],["would","modal v.","将，将会","情态动词与 be 动词"]]},{"id":15,"name":"附录","words":[["accordion","n.","手风琴","教材补充词"],["accountant","n.","会计","教材补充词"],["achievement","n.","成就","教材补充词"],["adventure","n.","冒险，冒险经历","教材补充词"],["affect","v.","影响","教材补充词"],["African","adj.","非洲的；非洲人的","教材补充词"],["agriculture","n.","农业","教材补充词"],["ah","excl.","啊（表示高兴、惊奇等）","教材补充词"],["aircraft","n.","飞机，航空器","教材补充词"],["airline","n.","航空公司","教材补充词"],["alien","n.","外星生物","教材补充词"],["alike","adj. & adv.","相像；很相似地","教材补充词"],["allergic","adj.","过敏的","教材补充词"],["all-time","adj.","一向的；空前的","教材补充词"],["amazed","adj.","大为惊奇","教材补充词"],["amber","n.","琥珀","教材补充词"],["ambition","n.","追求的目标；野心；雄心","教材补充词"],["American","adj. & n.","美国的，美洲的；美国人，美洲人","教材补充词"],["amount","n.","数量","教材补充词"],["ancestor","n.","祖宗，祖先","教材补充词"],["angel","n.","天使","教材补充词"],["anger","n.","怒火","教材补充词"],["announce","v.","宣布，宣告","教材补充词"],["apart","adv.","分开","教材补充词"],["apologise（= apologize）","v.","道歉","教材补充词"],["appearance","n.","外表；露面","教材补充词"],["apply","v.","应用；申请","教材补充词"],["arrest","n. & v.","逮捕","教材补充词"],["artificial","adj.","人造的，人工的","教材补充词"],["artwork","n.","艺术作品；插图","教材补充词"],["Asian","adj.","亚洲的；亚洲人的","教材补充词"],["attach","v.","把……附（在……上）","教材补充词"],["attitude","n.","看法，态度","教材补充词"],["attract","v.","吸引；招引","教材补充词"],["audience","n.","听众，观众","教材补充词"],["Australian","adj. & n.","澳大利亚（人）的；澳大利亚人","教材补充词"],["autopilot","n.","（飞机的）自动驾驶仪","教材补充词"],["backache","n.","背痛，腰痛","教材补充词"],["backpack","n.","背包，旅行包","教材补充词"],["bake","v.","烘焙","教材补充词"],["balcony","n.","阳台","教材补充词"],["ballet","n.","芭蕾舞；芭蕾舞剧","教材补充词"],["barber","n.","理发师","教材补充词"],["bark","v. & n.","（狗）吠叫；狗叫声","教材补充词"],["base","v. & n.","以……为据点；基础；据点","教材补充词"],["battery","n.","电池","教材补充词"],["BBQ（= barbecue）","abbr.","户外烧烤；烤架","教材补充词"],["beauty","n.","美，美丽；美人","教材补充词"],["beaver","n.","河狸","教材补充词"],["bedside","n.","床边","教材补充词"],["beforehand","adv.","事先，预先","教材补充词"],["belief","n.","相信；看法，信念","教材补充词"],["bench","n.","长椅","教材补充词"],["besides","prep. & adv.","除……之外（还）；而且","教材补充词"],["bet","v.","打赌；下赌注","教材补充词"],["beyond","adv.","在更远处；往更远处","教材补充词"],["billion","n","um. 十亿","教材补充词"],["binoculars","n.","[pl.] 双筒望远镜","教材补充词"],["bite","v.","咬","教材补充词"],["blouse","n.","女式衬衫","教材补充词"],["bomb","n.","炸弹","教材补充词"],["bone","n.","骨头","教材补充词"],["bookcase","n.","书架，书柜","教材补充词"],["bookworm","n.","书迷，书呆子","教材补充词"],["border","n.","边界；边境","教材补充词"],["bored","adj.","厌倦的，烦闷的","教材补充词"],["boundary","n.","边界，界限","教材补充词"],["bow","v. & n.","鞠躬","教材补充词"],["branch","n.","分支；树枝","教材补充词"],["brand","n.","品牌","教材补充词"],["breathe","v.","呼吸","教材补充词"],["breeze","n.","微风，和风","教材补充词"],["brick","n.","砖","教材补充词"],["British","adj.","英国（人）的","教材补充词"],["broken","adj.","出了毛病的，破损的","教材补充词"],["bruised","adj.","青肿，瘀伤","教材补充词"],["build-up","n.","准备期，准备过程","教材补充词"],["bump","v. & n.","碰，撞；碰撞","教材补充词"],["burglar","n.","入室窃贼","教材补充词"],["burial","n.","埋葬，葬礼","教材补充词"],["button","n.","纽扣；按钮","教材补充词"],["cage","n.","笼子","教材补充词"],["calligraphy","n.","书法","教材补充词"],["Canadian","adj. & n.","加拿大的；加拿大人的；加拿大人","教材补充词"],["canal","n.","水渠，沟渠；运河","教材补充词"],["canyon","n.","峡谷","教材补充词"],["captain","n.","船长；上校；队长","教材补充词"],["career","n.","职业；事业","教材补充词"],["carpet","n.","地毯","教材补充词"],["carton","n.","硬纸盒，塑料盒","教材补充词"],["carve","v.","雕刻","教材补充词"],["cashier","n.","出纳员","教材补充词"],["casual","adj.","非正式的，随便的","教材补充词"],["cave","n.","洞穴","教材补充词"],["cell","n.","细胞","教材补充词"],["ceremony","n.","典礼，仪式","教材补充词"],["certainly","adv.","肯定；当然","教材补充词"],["chain","n.","链子；链条","教材补充词"],["championship","n.","锦标赛","教材补充词"],["charge","v.","（使）充电；收费","教材补充词"],["charm","n.","魅力","教材补充词"],["cheek","n.","脸颊","教材补充词"],["cheers","excl.","再见；干杯","教材补充词"],["cheetah","n.","猎豹","教材补充词"],["chemical","n.","化学品","教材补充词"],["chief","adj. & n.","首席的；最重要的；首领","教材补充词"],["childhood","n.","童年","教材补充词"],["chopstick","n.","筷子","教材补充词"],["cinnamon","n.","肉桂皮，桂皮香料","教材补充词"],["civilisation（= civilization）","n.","文明","教材补充词"],["classical","adj.","古典的","教材补充词"],["clause","n.","从句；分句","教材补充词"],["clay","n.","黏土，陶土","教材补充词"],["clerk","n.","职员","教材补充词"],["cliff","n.","悬崖，峭壁","教材补充词"],["climax","n.","高潮，极点","教材补充词"],["close-fitting","adj.","紧身的","教材补充词"],["cloth","n.","布；布料","教材补充词"],["clue","n.","线索","教材补充词"],["coal","n.","煤；煤块","教材补充词"],["comedy","n.","喜剧","教材补充词"],["commit","v.","犯（罪）","教材补充词"],["communications","n.","[pl.] 通信","教材补充词"],["completely","adv.","完全地，彻底地","教材补充词"],["composer","n.","作曲家","教材补充词"],["conditions","n.","[pl.] 环境，条件","教材补充词"],["confident","adj.","自信的；肯定的","教材补充词"],["confirm","v.","证实，确认","教材补充词"],["confused","adj.","困惑的","教材补充词"],["confusing","adj.","令人困惑的","教材补充词"],["congratulate","v.","祝贺","教材补充词"],["contact","n. & v.","联系；接触；联系，联络","教材补充词"],["context","n.","上下文，语境","教材补充词"],["contribution","n.","贡献","教材补充词"],["cooperation","n.","合作，协作","教材补充词"],["copyright","n.","著作权，版权","教材补充词"],["coral","n.","珊瑚；珊瑚虫","教材补充词"],["costume","n.","服装，装束","教材补充词"],["cottage","n.","（尤指）村舍，小别墅","教材补充词"],["couch","n.","长沙发","教材补充词"],["couplet","n.","对联；对句","教材补充词"],["courtyard","n.","庭院，天井","教材补充词"],["cowboy","n.","牛仔","教材补充词"],["craft","n.","手艺，工艺","教材补充词"],["craftsperson","n.","女工匠，女手艺人","教材补充词"],["crash","v.","撞击，碰撞","教材补充词"],["crayon","n.","彩色蜡笔","教材补充词"],["cream","n.","奶油；护肤霜","教材补充词"],["crime","n.","犯罪活动；罪行","教材补充词"],["crispy","adj.","脆的，酥脆的","教材补充词"],["crop","n.","庄稼，作物","教材补充词"],["crowd","n.","人群，观众","教材补充词"],["cruel","adj.","残酷的，残忍的","教材补充词"],["crust","n.","糕饼酥皮；面包皮","教材补充词"],["cubie","adj.","立方的","教材补充词"],["cure","n. & v.","药物，疗法；治愈，治好","教材补充词"],["curiosity","n.","好奇心，求知欲","教材补充词"],["curry","n.","咖喱菜","教材补充词"],["custom","n.","风俗，习俗","教材补充词"],["cyberbullying","n.","网络欺凌","教材补充词"],["cycle","n.","循环","教材补充词"],["cycling","n.","骑自行车运动（或活动）","教材补充词"],["damage","n.","损坏，损失；损害","教材补充词"],["dare","v.","敢于","教材补充词"],["darling","n.","亲爱的，宝贝","教材补充词"],["daylight","n.","日光","教材补充词"],["daytime","n.","白天","教材补充词"],["decision","n.","决定","教材补充词"],["decorate","v.","装饰，装潢","教材补充词"],["deer","n.","（pl. deer）鹿","教材补充词"],["defeat","v. & n.","击败，战胜；失败；击败","教材补充词"],["depth","n.","深（度），纵深","教材补充词"],["desertification","n.","沙漠化","教材补充词"],["despite","prep.","尽管，虽然","教材补充词"],["dessert","n.","（饭后）甜点，甜食","教材补充词"],["destroy","v.","破坏，摧毁","教材补充词"],["detail","n.","细节，详情","教材补充词"],["detective","adj.","侦探的","教材补充词"],["determined","adj.","有决心的；坚决的","教材补充词"],["devote","v.","把……贡献","教材补充词"],["dialect","n.","方言","教材补充词"],["dinosaur","n.","恐龙","教材补充词"],["direction","n.","方向","教材补充词"],["disabled","adj.","有残疾的","教材补充词"],["disappointed","adj.","失望的","教材补充词"],["disappointment","n.","失望，扫兴，沮丧","教材补充词"],["disbelief","n.","不信，怀疑","教材补充词"],["discovery","n.","发现，发觉","教材补充词"],["distance","n.","距离；遥远","教材补充词"],["dive","v. & n.","潜水；跳水；俯冲","教材补充词"],["DIY（= do-it-yourself）","n.","自己动手","教材补充词"],["documentary","n.","纪录片","教材补充词"],["dodo","n.","渡渡鸟","教材补充词"],["dolphin","n.","海豚","教材补充词"],["donation","n.","捐赠物，捐赠","教材补充词"],["done","adj.","完毕，结束","教材补充词"],["doorstep","n.","门阶","教材补充词"],["downstairs","adj. & adv.","位于楼下的；往楼下，在楼下","教材补充词"],["Dr（= doctor）","abbr.","博士；医生","教材补充词"],["drawer","n.","抽屉","教材补充词"],["dreamlike","adj.","梦幻（般）的","教材补充词"],["droppings","n.","（兽或鸟的）粪","教材补充词"],["drought","n.","旱灾，久旱","教材补充词"],["drum","n.","鼓","教材补充词"],["duckling","n.","小鸭子","教材补充词"],["dull","adj.","愚笨的，迟钝的；无聊的","教材补充词"],["dust","n. & v.","沙土，尘土；擦灰；掸去","教材补充词"],["DVD（= digital videodisc）","abbr.","数字影碟","教材补充词"],["dye","v. & n.","给……染色，染；染料，染液","教材补充词"],["dying","adj.","垂死的；即将死亡的","教材补充词"],["dynasty","n.","朝代","教材补充词"],["earphones","n.","[pl.] 耳机","教材补充词"],["earring","n.","耳环，耳饰","教材补充词"],["echo","n.","回声","教材补充词"],["eco-friendly","adj.","环保的","教材补充词"],["ecosystem","n.","生态系统","教材补充词"],["edge","n.","边，边缘","教材补充词"],["efficient","adj.","效率高的，有功效的","教材补充词"],["eighth","ord. num.","第八","教材补充词"],["elbow","n.","肘，肘部","教材补充词"],["elderly","adj.","年纪较大的，上了年纪的","教材补充词"],["electricity","n.","电，电能","教材补充词"],["embarrassed","adj.","尴尬的","教材补充词"],["embarrassing","adj.","使人难堪的","教材补充词"],["emotion","n.","情绪，情感","教材补充词"],["endless","adj.","无止境的，无限的","教材补充词"],["entertainment","n.","娱乐","教材补充词"],["entry","n.","入口；进入","教材补充词"],["environment-friendly","adj.","环保的，不损害环境的","教材补充词"],["envy","n.","忌妒，羡慕","教材补充词"],["escape","v.","逃跑；避开","教材补充词"],["essay","n.","小品文；文章","教材补充词"],["euro","n.","欧元","教材补充词"],["European","adj. & n.","欧洲（人）的；欧洲人","教材补充词"],["eve","n.","前夕，前夜","教材补充词"],["examine","v.","（仔细地）检查，检验","教材补充词"],["exchange","n.","交流","教材补充词"],["exhibition","n.","展览","教材补充词"],["experiment","n.","实验","教材补充词"],["extinguisher","n.","灭火器","教材补充词"],["extra","adj.","额外的，附加的","教材补充词"],["face-to-face","adj.","面对面的","教材补充词"],["facility","n.","设施，设备","教材补充词"],["failure","n.","失败","教材补充词"],["fairly","adv.","相当地","教材补充词"],["fairy","n.","小精灵，仙子","教材补充词"],["false","adj.","错误的，不真实的","教材补充词"],["fame","n.","名声，声誉","教材补充词"],["fantasy","n.","幻想作品；幻想","教材补充词"],["faraway","adj.","远方的","教材补充词"],["farmhouse","n.","农场住宅，农舍","教材补充词"],["fascinating","adj.","迷人的","教材补充词"],["fault","n.","过错，责任","教材补充词"],["feather","n.","羽毛","教材补充词"],["feature","n.","特点，特色","教材补充词"],["female","adj.","女（性）的；雌性的","教材补充词"],["fetch","v.","（去）取来；拿来","教材补充词"],["fiction","n.","小说","教材补充词"],["fighter","n.","斗士；战斗者；战斗机","教材补充词"],["figure","n.","（人或动物的）雕像，塑像","教材补充词"],["fin","n.","（鱼）鳍","教材补充词"],["finally","adv.","终于","教材补充词"],["finding","n.","调查发现","教材补充词"],["fingerprint","n.","指纹，指印","教材补充词"],["Finnish","n. & adj.","芬兰语；芬兰的；芬兰人的；芬兰语的","教材补充词"],["firefighter","n.","消防队员","教材补充词"],["firm","adj. & n.","结实的，坚固的；公司","教材补充词"],["firmly","adv.","坚定地","教材补充词"],["first","det. & ord. num. & adv.","第一，首先","教材补充词"],["first-time","adj.","首次的，第一次的","教材补充词"],["fisherman","n.","（pl. fishermen）渔民","教材补充词"],["fishing","n.","钓鱼；捕鱼业","教材补充词"],["fist","n.","拳头","教材补充词"],["fixed","adj.","固定的","教材补充词"],["flame","n.","火焰","教材补充词"],["flash","n. & v.","闪光灯；闪光；闪耀；闪光","教材补充词"],["flight","n.","航班；飞行","教材补充词"],["flour","n.","面粉","教材补充词"],["flow","v.","流，流动","教材补充词"],["flowerpot","n.","花盆","教材补充词"],["flute","n.","长笛","教材补充词"],["fold","v.","折叠","教材补充词"],["forgive","v.","原谅，宽恕","教材补充词"],["formal","adj.","正式的","教材补充词"],["fourth","ord. num.","第四","教材补充词"],["freezing","adj.","极冷的；冰冻的","教材补充词"],["French","n. & adj.","法语；法国（人）的；法语的","教材补充词"],["freshly","adv.","刚刚","教材补充词"],["freshwater","adj.","淡水的","教材补充词"],["fried","adj.","油炸的","教材补充词"],["frog","n.","蛙，青蛙","教材补充词"],["froth","n.","泡，泡沫","教材补充词"],["frozen","adj.","结冰的；冷冻的","教材补充词"],["fry","v.","油炸，油煎，油炒","教材补充词"],["fuel","n.","燃料","教材补充词"],["full-time","adj.","全职的，全日制的","教材补充词"],["fully","adv.","完全地；充分地","教材补充词"],["funeral","n.","葬礼","教材补充词"],["fur","n.","（动物浓厚的）软毛","教材补充词"],["further","adv.","更远","教材补充词"],["gather","v.","聚集，集合","教材补充词"],["genie","n.","精灵","教材补充词"],["gentle","adj.","温柔的","教材补充词"],["germ","n.","微生物，细菌","教材补充词"],["German","n. & adj.","德语；德国人；德国的","教材补充词"],["giant","adj.","巨大的，伟大的","教材补充词"],["ginkgo","n.","银杏","教材补充词"],["glacier","n.","冰川","教材补充词"],["goddess","n.","女神","教材补充词"],["golden","adj.","金色的；美好的","教材补充词"],["gone","adj.","离开了，不在","教材补充词"],["goodness","n.","美德；营养","教材补充词"],["goods","n.","[pl.] 商品，货品","教材补充词"],["goodwill","n.","好意，亲善，友善","教材补充词"],["goose","n.","（pl. geese）鹅","教材补充词"],["gradually","adv.","逐步地，渐进地","教材补充词"],["grain","n.","谷物，谷粒","教材补充词"],["gram","n.","克","教材补充词"],["grandchild","n.","（外）孙子，（外）孙女","教材补充词"],["grandparent","n.","祖父（母）；外祖父（母）","教材补充词"],["grassland","n.","草原","教材补充词"],["grateful","adj.","感激的","教材补充词"],["gravity","n.","重力","教材补充词"],["greatly","adv.","非常，很","教材补充词"],["Greek","adj.","希腊（人）的，希腊语的","教材补充词"],["greenway","n.","绿道","教材补充词"],["guilty","adj.","有罪的；感到内疚的","教材补充词"],["guy","n.","（非正式）家伙","教材补充词"],["hallway","n.","走廊","教材补充词"],["ham","n.","火腿","教材补充词"],["handbag","n.","手提包","教材补充词"],["handicraft","n.","手工艺品；手工艺","教材补充词"],["hands-on","adj.","实际操作的","教材补充词"],["handyman","n.","（pl. handymen）手巧的人","教材补充词"],["hard-working","adj.","辛勤的","教材补充词"],["harvest","v.","收割（庄稼）","教材补充词"],["headache","n.","头痛","教材补充词"],["headmaster","n.","校长","教材补充词"],["healthcare","n.","医疗（服务）","教材补充词"],["hearing","n.","听力，听觉","教材补充词"],["heartbeat","n.","心跳（声）","教材补充词"],["heartbreaking","adj.","心碎的","教材补充词"],["heating","n.","供暖","教材补充词"],["heatwave","n.","热浪","教材补充词"],["heel","n.","脚踝；足跟","教材补充词"],["helmet","n.","头盔","教材补充词"],["heroine","n.","女主角，女主人公","教材补充词"],["hey","excl.","嘿；喂","教材补充词"],["hidden","adj.","隐藏的；秘密的","教材补充词"],["high-speed","adj.","高速的","教材补充词"],["high-tech","adj.","高科技的","教材补充词"],["hiking","n.","远足，徒步旅行","教材补充词"],["hire","v.","租用；雇用","教材补充词"],["historian","n.","历史学家；史学工作者","教材补充词"],["historic","adj.","历史上著名（或重要）的","教材补充词"],["historical","adj.","（有关）历史的","教材补充词"],["hoax","n.","骗局；恶作剧","教材补充词"],["hockey","n.","曲棍球","教材补充词"],["homebody","n.","喜欢待在家里的人","教材补充词"],["honesty","n.","诚实，老实，正直","教材补充词"],["honeycomb","n.","蜂巢","教材补充词"],["horn","n.","角","教材补充词"],["horror","n.","恐惧","教材补充词"],["hospitable","adj.","好客的","教材补充词"],["humanitarian","n.","人道主义者","教材补充词"],["humorous","adj.","有幽默感的；滑稽有趣的","教材补充词"],["hundred","n","um. 许多，大量；一百","教材补充词"],["hurdles","n.","[pl.] 跨栏赛","教材补充词"],["hurdling","n.","跨栏赛","教材补充词"],["hurtful","adj.","伤感情的","教材补充词"],["hybrid","adj.","杂交的","教材补充词"],["ice-skate","v.","滑冰；溜冰","教材补充词"],["idiom","n.","习语；成语","教材补充词"],["impolite","adj.","失礼的，粗鲁的","教材补充词"],["impress","v.","给……留下印象","教材补充词"],["impression","n.","印象","教材补充词"],["improper","adj.","不合适的","教材补充词"],["Indian","adj. & n.","印度的；印度人的；印度人","教材补充词"],["indigo","n.","靛蓝，靛青","教材补充词"],["ingredient","n.","材料；成分","教材补充词"],["injury","n.","伤害；损伤","教材补充词"],["ink","n.","墨水","教材补充词"],["innovation","n.","创新","教材补充词"],["insist","v.","坚决要求；坚持","教材补充词"],["inspire","v.","激励；鼓舞","教材补充词"],["instructions","n.","[pl.] 用法说明","教材补充词"],["intelligent","adj.","聪明的","教材补充词"],["intend","v.","计划；打算","教材补充词"],["interested","adj.","感兴趣的","教材补充词"],["interplanetary","adj.","行星间的","教材补充词"],["interrupt","v.","使中断，使暂停；插嘴，打扰","教材补充词"],["involve","v.","包含；牵涉","教材补充词"],["Iranian","n.","伊朗人","教材补充词"],["iron","n.","铁","教材补充词"],["Italian","adj. & n.","意大利的；意大利人的；意大利语的；意大利人；意大利语","教材补充词"],["item","n.","项目；一条（新闻）","教材补充词"],["ivory","n.","象牙","教材补充词"],["Japanese","adj.","日本（人）的","教材补充词"],["jazz","n.","爵士乐","教材补充词"],["jewellery（= jewelry）","n.","珠宝；首饰","教材补充词"],["jogging","n.","慢跑锻炼","教材补充词"],["journal","n.","日志；杂志","教材补充词"],["kangaroo","n.","袋鼠","教材补充词"],["keyhole","n.","锁眼，钥匙孔","教材补充词"],["kg（= kilogramme；kilogram）","abbr.","千克；公斤","教材补充词"],["kidnap","v.","绑架，劫持","教材补充词"],["kidney","n.","肾脏","教材补充词"],["kingdom","n.","王国","教材补充词"],["km（= kilometre；kilometer）","abbr.","千米；公里","教材补充词"],["laboratory","n.","实验室","教材补充词"],["ladder","n.","梯子；阶梯；途径","教材补充词"],["landform","n.","地貌，地形","教材补充词"],["landslide","n.","滑坡；塌方","教材补充词"],["lane","n.","小巷","教材补充词"],["largely","adv.","主要地，在很大程度上","教材补充词"],["lasting","adj.","持久的","教材补充词"],["lastly","adv.","最后","教材补充词"],["lately","adv.","最近；不久前","教材补充词"],["latest","adj.","最新的，最近的","教材补充词"],["leadership","n.","领导才能，领导素质","教材补充词"],["leaflet","n.","传单，小册子","教材补充词"],["league","n.","联盟，社团","教材补充词"],["leap","n. & v.","跳跃","教材补充词"],["leather","n.","皮革","教材补充词"],["length","n.","时长；长度","教材补充词"],["licence（= license）","n.","许可证，执照","教材补充词"],["lifelong","adj.","终身的；毕生的","教材补充词"],["lifestyle","n.","生活方式","教材补充词"],["lifetime","n.","一生；终身","教材补充词"],["limit","v. & n.","限制，限定","教材补充词"],["lining","n.","内衬","教材补充词"],["link","n.","联系；连接","教材补充词"],["lip","n.","嘴唇","教材补充词"],["literary","adj.","文学的；文学上的","教材补充词"],["living","adj.","活着的，活的","教材补充词"],["lizard","n.","蜥蜴","教材补充词"],["location","n.","地点，方位","教材补充词"],["locker","n.","有锁存物柜；寄物柜","教材补充词"],["looks","n.","[pl.] 相貌，容貌","教材补充词"],["loose","adj.","宽松的","教材补充词"],["lotus","n.","莲花","教材补充词"],["loudly","adv.","大声地；吵闹地","教材补充词"],["luggage","n.","行李","教材补充词"],["lunar","adj.","月球的；月亮的","教材补充词"],["lung","n.","肺","教材补充词"],["lungfish","n.","肺鱼","教材补充词"],["lyrics","n.","[pl.] 歌词","教材补充词"],["magnifier","n.","放大镜","教材补充词"],["mail","v. & n.","邮寄；发电子邮件；邮件；信件","教材补充词"],["major","adj.","主要的；较大的","教材补充词"],["male","adj.","雄性的；男（性）的","教材补充词"],["mankind","n.","人类","教材补充词"],["man-made","adj.","人造的","教材补充词"],["manners","n.","[pl.] 礼仪，礼貌","教材补充词"],["manpower","n.","劳动力；人力","教材补充词"],["marathon","n.","马拉松赛跑","教材补充词"],["mash","v.","捣烂；捣碎","教材补充词"],["mask","n.","口罩","教材补充词"],["mat","n.","垫子","教材补充词"],["mathematics（= maths；math）","n.","数学","教材补充词"],["means","n.","方式，方法，途径","教材补充词"],["measure","v. & n.","测量；量度为；措施","教材补充词"],["media","n.","媒体；传媒","教材补充词"],["melt","v.","（使）融化","教材补充词"],["memorise（= memorize）","v.","记忆；记住","教材补充词"],["memory","n.","回忆；记忆","教材补充词"],["metal","n.","金属","教材补充词"],["metro","n.","地下铁道系统","教材补充词"],["midnight","n.","午夜","教材补充词"],["midsummer","n.","仲夏；中夏","教材补充词"],["million","n","um. 一百万","教材补充词"],["minister","n.","大臣；部长","教材补充词"],["missing","adj.","失踪的；丢失的","教材补充词"],["misunderstanding","n.","误解","教材补充词"],["mixture","n.","混合物；结合体","教材补充词"],["mix-up","n.","混乱；杂乱","教材补充词"],["mm（= millimetre；millimeter）","abbr.","毫米","教材补充词"],["modest","adj.","谦虚的","教材补充词"],["monitor","n.","班长；显示屏","教材补充词"],["monster","n.","妖怪；怪兽，怪物","教材补充词"],["mood","n.","心情，情绪","教材补充词"],["mooncake","n.","月饼","教材补充词"],["moreover","adv.","此外","教材补充词"],["mosquito","n.","蚊子","教材补充词"],["moss","n.","苔藓","教材补充词"],["mostly","adv.","主要地，通常","教材补充词"],["motherland","n.","祖国","教材补充词"],["mould","n.","模具","教材补充词"],["mount","n.","山；山峰","教材补充词"],["mountaineering","n.","登山运动","教材补充词"],["moving","adj.","动人的；令人感动的","教材补充词"],["mud","n.","泥，淤泥，泥浆","教材补充词"],["murder","n.","谋杀","教材补充词"],["mushroom","n.","蘑菇；伞菌","教材补充词"],["musician","n.","音乐家；乐师","教材补充词"],["mystery","n.","神秘；疑案故事","教材补充词"],["namaste","excl.","合十礼","教材补充词"],["napkin","n.","餐巾；餐巾纸","教材补充词"],["naughty","adj.","淘气的","教材补充词"],["navy","n.","海军","教材补充词"],["Nazi","n.","纳粹党人；纳粹分子","教材补充词"],["nearby","adv. & adj.","在附近；附近的","教材补充词"],["necklace","n.","项链","教材补充词"],["neighbourhood（= neighborhood）","n.","街区；临近的地方","教材补充词"],["net","n.","网；网状物","教材补充词"],["network","n.","网络","教材补充词"],["newborn","adj.","新生的","教材补充词"],["newsletter","n.","内部通讯；简讯","教材补充词"],["ninth","ord. num.","第九","教材补充词"],["nomination","n.","提名","教材补充词"],["nosebleed","n.","鼻出血","教材补充词"],["noticeboard","n.","布告板，告示牌","教材补充词"],["nowadays","adv.","现今，现时","教材补充词"],["occasion","n.","场合；重大活动","教材补充词"],["official","n.","官员；高级职员","教材补充词"],["offline","adj.","未联网的，不在线的","教材补充词"],["oh","excl.","哦；啊","教材补充词"],["old-fashioned","adj.","过时的","教材补充词"],["Olympics","n.","奥林匹克运动会","教材补充词"],["ongoing","adj.","仍在进行的","教材补充词"],["onto","prep.","向；朝","教材补充词"],["opening","adj. & n.","开篇的；开始的；开始；孔；洞","教材补充词"],["openly","adv.","公开地，毫不隐瞒地","教材补充词"],["operation","n.","手术","教材补充词"],["opportunity","n.","机会；时机","教材补充词"],["ordinary","adj.","平凡的；普通的","教材补充词"],["organised（= organized）","adj.","有条理的；有组织的","教材补充词"],["ouch","excl.","哎哟（用于表示突然的疼痛）","教材补充词"],["outdoor","adj.","室外的，户外的","教材补充词"],["outdoors","adv.","在户外；在野外","教材补充词"],["outer","adj.","外围的；外表的","教材补充词"],["outgoing","adj.","外向的","教材补充词"],["outing","n.","出外游玩；远足","教材补充词"],["overcome","v.","克服；战胜","教材补充词"],["overnight","adv.","一夜之间","教材补充词"],["oversleep","v.","睡过头","教材补充词"],["owner","n.","主人；物主","教材补充词"],["oxygen","n.","氧","教材补充词"],["Pacific","adj.","太平洋的","教材补充词"],["paintbrush","n.","画笔","教材补充词"],["pal","n.","朋友；伙伴","教材补充词"],["palm","n.","手掌","教材补充词"],["pan","n.","平底锅；烤盘","教材补充词"],["panic","n.","惊恐；恐慌","教材补充词"],["paper-cut","n.","剪纸","教材补充词"],["parade","n.","（庆祝）游行","教材补充词"],["parallel","adj.","平行（的）；同时发生的","教材补充词"],["parrot","n.","鹦鹉","教材补充词"],["part-time","adj. & adv.","兼职（的）","教材补充词"],["path","n.","小路，小径","教材补充词"],["pattern","n.","模式；方式","教材补充词"],["pauper","n.","贫民；乞丐","教材补充词"],["pea","n.","豌豆","教材补充词"],["peach","n.","桃，桃子","教材补充词"],["peak","n.","山顶；顶点","教材补充词"],["peanut","n.","花生","教材补充词"],["peer","n.","同龄人","教材补充词"],["peony","n.","牡丹；芍药","教材补充词"],["per","prep.","每","教材补充词"],["personality","n.","性格；品质","教材补充词"],["photography","n.","照相术；摄影","教材补充词"],["physical","adj.","身体的；物质的","教材补充词"],["pierce","v.","扎；刺破；穿透","教材补充词"],["pigeon","n.","鸽子","教材补充词"],["pile","n.","堆","教材补充词"],["pine","n.","松木；松树","教材补充词"],["pipe","n.","管道，管子","教材补充词"],["pirate","v. & n.","盗印，窃用；海盗","教材补充词"],["plain","adj.","简单的，朴素的，单纯的","教材补充词"],["planner","n.","设计者；规划者","教材补充词"],["plateau","n.","高原","教材补充词"],["platform","n.","月台；站台","教材补充词"],["player","n.","运动员；选手","教材补充词"],["playful","adj.","爱嬉戏的；爱玩的","教材补充词"],["pleasant","adj.","宜人的；友好的","教材补充词"],["pleased","adj.","高兴","教材补充词"],["plot","n.","情节","教材补充词"],["policy","n.","政策；方针","教材补充词"],["polish","v.","磨光；修改；润色","教材补充词"],["pollen","n.","花粉","教材补充词"],["pollination","n.","授粉","教材补充词"],["pond","n.","池塘","教材补充词"],["ponytail","n.","马尾辫","教材补充词"],["pop","adj.","流行音乐的；通俗的","教材补充词"],["poster","n.","海报","教材补充词"],["practical","adj.","实用的；实际的","教材补充词"],["predict","v.","预测","教材补充词"],["prediction","n.","预测，预言","教材补充词"],["presentation","n.","报告","教材补充词"],["pretend","v.","假装；伪装","教材补充词"],["prevent","v.","阻止；阻挠","教材补充词"],["priceless","adj.","极其贵重的；无价的","教材补充词"],["prime","adj.","首要的；基本的","教材补充词"],["printer","n.","打印机","教材补充词"],["prison","n.","监狱","教材补充词"],["process","n.","过程","教材补充词"],["production","n.","生产；产量","教材补充词"],["professional","adj.","职业的；专业的","教材补充词"],["professor","n.","教授","教材补充词"],["pronunciation","n.","发音；读音","教材补充词"],["proof","n.","证据，证明","教材补充词"],["province","n.","省份","教材补充词"],["publisher","n.","出版人（或机构）","教材补充词"],["pumpkin","n.","南瓜","教材补充词"],["purity","n.","纯洁","教材补充词"],["purr","v.","（猫）发出呼噜声","教材补充词"],["push-up","n.","俯卧撑","教材补充词"],["questionnaire","n.","调查表","教材补充词"],["queue","n.","队","教材补充词"],["racket","n.","（网球、羽毛球等的）球拍","教材补充词"],["radar","n.","雷达","教材补充词"],["radium","n.","镭","教材补充词"],["rainfall","n.","降雨量","教材补充词"],["rainforest","n.","（热带）雨林","教材补充词"],["rainstorm","n.","暴风雨","教材补充词"],["rare","adj.","稀罕的，珍贵的","教材补充词"],["re","prep.","（用于回复电子邮件）关于；事由","教材补充词"],["react","v.","（作出）反应","教材补充词"],["reader","n.","读者；简易读物","教材补充词"],["reality","n.","真实；现实","教材补充词"],["real-life","adj.","真实生活的","教材补充词"],["reasonable","adj.","公平的；合理的","教材补充词"],["recall","v.","回忆起；回想起","教材补充词"],["recipe","n.","食谱；烹饪法","教材补充词"],["redwood","n.","红杉；红木","教材补充词"],["reef","n.","礁；礁脉","教材补充词"],["referee","n.","裁判","教材补充词"],["reflect","v.","反映；映出","教材补充词"],["reform","n.","改革","教材补充词"],["refrigerator（= fridge /frɪdʒ/）","n.","冰箱","教材补充词"],["regular","adj.","平常的；有规律的","教材补充词"],["rehearsal","n.","排演；排练","教材补充词"],["relief","n.","轻松；解脱","教材补充词"],["remove","v.","移开；拿走","教材补充词"],["replace","v.","代替；取代","教材补充词"],["reporter","n.","记者","教材补充词"],["represent","v.","代表；象征","教材补充词"],["request","n. & v.","要求；请求","教材补充词"],["rescue","n. & v.","救援；营救","教材补充词"],["resolution","n.","决定；决议","教材补充词"],["resource","n.","资源","教材补充词"],["restroom","n.","<美> 洗手间","教材补充词"],["reunion","n.","团圆，团聚","教材补充词"],["reward","n.","报酬，奖金","教材补充词"],["rhino","n.","犀牛","教材补充词"],["riddle","n.","谜；谜语","教材补充词"],["riding","n.","骑马（运动）","教材补充词"],["robotics","n.","机器人学","教材补充词"],["roll","v.","（使）翻滚；滚动","教材补充词"],["romantic","adj.","浪漫的","教材补充词"],["roof","n.","屋顶；顶部","教材补充词"],["root","n.","根","教材补充词"],["rouble","n.","卢布（俄罗斯货币单位）","教材补充词"],["round-the-clock","adj.","全天候的","教材补充词"],["round-up","n.","概要，摘要","教材补充词"],["routine","n.","常规","教材补充词"],["rub","v.","摩擦；揉","教材补充词"],["rubber","n.","橡胶","教材补充词"],["rude","adj.","粗鲁的","教材补充词"],["runny","adj.","流鼻涕的；流眼泪的","教材补充词"],["Russian","adj. & n.","俄罗斯的；俄罗斯人的；俄罗斯人；俄语","教材补充词"],["safeguard","v.","保护；捍卫","教材补充词"],["sage","n.","圣人；智者","教材补充词"],["sail","v.","驾驶（船只）","教材补充词"],["sales","n.","[pl.] 销售量","教材补充词"],["sandstone","n.","砂岩","教材补充词"],["satisfied","adj.","满意的，满足的","教材补充词"],["satisfying","adj.","令人满意的","教材补充词"],["saying","n.","谚语；格言","教材补充词"],["scared","adj.","害怕的；对……感到惊慌的","教材补充词"],["scary","adj.","吓人的；恐怖的","教材补充词"],["scene","n.","景象，风光；现场","教材补充词"],["scenery","n.","风景；景色","教材补充词"],["scholarship","n.","奖学金","教材补充词"],["school-leaver","n.","<英> 毕业生","教材补充词"],["schoolwork","n.","学生课业；功课","教材补充词"],["scientific","adj.","科学上的；科学的","教材补充词"],["sci-fi（= science fiction）","n.","科幻小说（或影片等）","教材补充词"],["scoop","n.","勺；铲子","教材补充词"],["Scottish","adj.","苏格兰的；苏格兰人的","教材补充词"],["scream","v.","尖叫","教材补充词"],["script","n.","剧本","教材补充词"],["sculpture","n.","雕塑，雕像","教材补充词"],["sec.（= second）","abbr.","秒","教材补充词"],["second","n.","秒","教材补充词"],["secondary","adj.","（教育）中等的；次要的；间接的","教材补充词"],["second-hand","adj.","二手的","教材补充词"],["secretary","n.","秘书","教材补充词"],["section","n.","部分；地区","教材补充词"],["security","n.","安全；保安；保障","教材补充词"],["seed","n.","种子，籽","教材补充词"],["self-improvement","n.","自我改进；自我提高","教材补充词"],["selfish","adj.","自私的","教材补充词"],["senior","adj.","级别（或地位）高的","教材补充词"],["series","n.","（pl. series）连续剧；（书、文章等的）系列；一系列","教材补充词"],["serving","n.","（供一个人吃的）一份食物","教材补充词"],["seventh","n","um. 第七","教材补充词"],["shade","n.","（树）荫","教材补充词"],["shell","n.","壳；骨架","教材补充词"],["shelter","n.","庇护所；居所","教材补充词"],["shh（= sh）","excl.","嘘","教材补充词"],["shopkeeper","n.","店主","教材补充词"],["shortage","n.","短缺，不足，缺乏","教材补充词"],["shuttlecock","n.","羽毛球","教材补充词"],["sight","n.","名胜；风景；视力","教材补充词"],["sign-off","n.","（信件或广播的）结束语","教材补充词"],["simply","adv.","仅仅；只；简单地","教材补充词"],["sincere","adj.","真诚的；诚实的","教材补充词"],["single-use","adj.","供一次使用的","教材补充词"],["sink","v.","下沉，沉没","教材补充词"],["site","n.","地点，位置","教材补充词"],["sit-up","n.","仰卧起坐","教材补充词"],["sixth","ord.num.","第六","教材补充词"],["skateboard","n.","滑板","教材补充词"],["skating","n.","滑冰，溜冰","教材补充词"],["skiing","n.","滑雪运动","教材补充词"],["skin","n.","皮肤","教材补充词"],["slashie","n.","斜杠族，多重职业者","教材补充词"],["sleepy","adj.","困倦的；想睡的","教材补充词"],["slice","n. & v.","薄片；片；把……切成薄片","教材补充词"],["slight","adj.","轻微的","教材补充词"],["smartphone","n.","智能手机","教材补充词"],["smelly","adj.","有臭味的","教材补充词"],["snail","n.","蜗牛","教材补充词"],["solar","adj.","利用太阳能的","教材补充词"],["solution","n.","解决办法；解决","教材补充词"],["sometime","adv.","在某个时候","教材补充词"],["sort","v. & n.","把……分类；整理；种类","教材补充词"],["soundly","adv.","（睡觉）酣畅地；可靠地；完全彻底地","教材补充词"],["sour","adj.","酸的；有酸味的","教材补充词"],["spacecraft","n.","宇宙飞船，航天器","教材补充词"],["spaghetti","n.","意大利细面条","教材补充词"],["specially","adv.","专门地，特地","教材补充词"],["species","n.","物种","教材补充词"],["spider","n.","蜘蛛","教材补充词"],["spiderman","n.","（pl. spidermen）“蜘蛛人”（高空作业工）","教材补充词"],["spin","v.","快速旋转","教材补充词"],["spoiled（= spoilt）","adj.","宠坏的","教材补充词"],["sponge","n.","海绵块","教材补充词"],["stadium","n.","体育馆；运动场","教材补充词"],["staff","n.","管理人员；职工","教材补充词"],["stair","n.","楼梯","教材补充词"],["stare","v.","盯着看；凝视","教材补充词"],["starve","v.","挨饿；饿死","教材补充词"],["steel","n.","钢；钢铁","教材补充词"],["stem","n.","（植物的）茎，梗，柄","教材补充词"],["stir","v.","搅，搅拌，搅动","教材补充词"],["stir-fry","v.","翻炒；炒；煸","教材补充词"],["stomach ache（= stomachache）","n.","胃痛；肚子疼","教材补充词"],["storyteller","n.","讲故事的人","教材补充词"],["stove","n.","厨房灶具；炉子","教材补充词"],["straightforward","adj.","坦率的","教材补充词"],["stranger","n.","外来者，陌生人","教材补充词"],["stream","n.","小河；小溪","教材补充词"],["strength","n.","优势；力量","教材补充词"],["strike","v.","敲，鸣，报时；撞击","教材补充词"],["stroke","n.","笔画；击球","教材补充词"],["structure","n.","结构（体）；构造","教材补充词"],["studio","n.","摄影棚；录音室","教材补充词"],["stuntman","n.","（pl. stuntmen）特技替身演员","教材补充词"],["stupid","adj.","愚蠢的","教材补充词"],["submersible","n.","潜水艇","教材补充词"],["subway","n.","地铁","教材补充词"],["suitable","adj.","合适的","教材补充词"],["suitcase","n.","（旅行用的）手提箱","教材补充词"],["summary","n.","总结；概要","教材补充词"],["sunbathe","v.","沐日光浴；晒太阳","教材补充词"],["sunset","n.","日落，傍晚","教材补充词"],["sunshine","n.","阳光","教材补充词"],["superstar","n.","超级明星","教材补充词"],["supply","n. & v.","供应（量）；补给（品）；供应；供给","教材补充词"],["surf","v.","冲浪","教材补充词"],["surgeon","n.","外科大夫","教材补充词"],["suspect","n.","犯罪嫌疑人","教材补充词"],["swan","n.","天鹅","教材补充词"],["sweat","n.","汗，汗水","教材补充词"],["sweetly","adv.","悦耳动听地，好听地","教材补充词"],["system","n.","系统","教材补充词"],["tablespoon","n.","一汤匙（的量）；餐匙；汤匙","教材补充词"],["tablet","n.","平板电脑","教材补充词"],["takeaway","n.","外卖食物","教材补充词"],["tale","n.","故事","教材补充词"],["tasty","adj.","美味的，可口的","教材补充词"],["teammate","n.","队友","教材补充词"],["teapot","n.","茶壶","教材补充词"],["tear","n. & v.","眼泪；泪水；撕裂","教材补充词"],["teen","n.","（13 至 19 岁之间的）青少年","教材补充词"],["teenager","n.","青少年","教材补充词"],["temper","n.","脾气；怒气","教材补充词"],["temple","n.","庙宇；寺院；圣殿","教材补充词"],["tenth","ord. num.","第十","教材补充词"],["textbook","n.","教科书；课本","教材补充词"],["Thai","adj. & n.","泰国（人）的；泰国人；泰语","教材补充词"],["theft","n.","偷窃","教材补充词"],["theme","n.","主题","教材补充词"],["theory","n.","学说；理论；看法","教材补充词"],["therapy","n.","疗法；治疗","教材补充词"],["thirdly","adv.","第三","教材补充词"],["thousand","n","um. 一千","教材补充词"],["thread","n.","线","教材补充词"],["three-D（= 3D）","adj.","三维的，立体的","教材补充词"],["tide","n.","海潮，潮汐","教材补充词"],["tie-dye","v.","扎染（织物）","教材补充词"],["tight","adj.","憋气的；紧的；牢固的","教材补充词"],["till","prep. & conj.","到；直到","教材补充词"],["timeline","n.","时间表","教材补充词"],["times","n.","[pl.] 倍","教材补充词"],["timetable","n.","时间表；时刻表","教材补充词"],["tip","n. & v.","实用的提示；给小费","教材补充词"],["tiring","adj.","令人疲倦的；累人的","教材补充词"],["title","n.","标题；题目；名称","教材补充词"],["toothache","n.","牙痛","教材补充词"],["topic","n.","话题；题目；标题","教材补充词"],["tornado","n.","龙卷风；旋风","教材补充词"],["trailer","n.","拖车，挂车","教材补充词"],["transport","n.","交通运输系统；旅行方式","教材补充词"],["trap","v.","吸收；使落入险境","教材补充词"],["treatment","n.","治疗，诊治；疗法","教材补充词"],["trick","n.","把戏","教材补充词"],["true","adj.","真正的，实质的；确实的","教材补充词"],["trunk","n.","象鼻","教材补充词"],["trustworthy","adj.","值得信赖的","教材补充词"],["tsunami","n.","海啸","教材补充词"],["turtle","n.","海龟；龟","教材补充词"],["twelfth","ord. num.","第十二","教材补充词"],["twentieth","ord. num.","第二十","教材补充词"],["twice","adv.","两次；两倍","教材补充词"],["twin","n. & adj.","双胞胎之一；双胞胎之一的","教材补充词"],["twist","v.","使扭曲，使弯曲","教材补充词"],["type","n.","类型；种类","教材补充词"],["typhoon","n.","台风","教材补充词"],["unfortunately","adv.","不幸地","教材补充词"],["upload","v.","上载，上传","教材补充词"],["upset","adj.","难过的；沮丧的","教材补充词"],["upstairs","adj. & adv.","位于楼上的；往楼上；在楼上","教材补充词"],["up-to-date","adj.","最新的；现代的","教材补充词"],["upwards","adv.","向上","教材补充词"],["urgent","adj.","紧急的，急迫的","教材补充词"],["varied","adj.","各种各样的；各不相同的","教材补充词"],["via","prep.","通过","教材补充词"],["victim","n.","受害者，罹难者","教材补充词"],["villager","n.","村民","教材补充词"],["violet","n.","紫罗兰色","教材补充词"],["virtual","adj.","虚拟的，模拟的","教材补充词"],["visible","adj.","看得见的；可见的","教材补充词"],["waiter","n.","（男）服务员","教材补充词"],["waitress","n.","女服务员","教材补充词"],["warm-hearted","adj.","善良诚恳的","教材补充词"],["washroom","n.","洗手间","教材补充词"],["wastewater","n.","废水","教材补充词"],["watchtower","n.","瞭望塔","教材补充词"],["waterfall","n.","瀑布","教材补充词"],["watery","adj.","（食物）稀薄的，含水太多的；（饮料）味淡的","教材补充词"],["weakness","n.","弱点，缺点，不足","教材补充词"],["wealthy","adj.","富有的","教材补充词"],["wedding","n.","婚礼，结婚庆典","教材补充词"],["well-known","adj.","众所周知的","教材补充词"],["well-paid","adj.","收入高的","教材补充词"],["well-used","adj.","使用得多的","教材补充词"],["Western","adj.","（观念或方式）西方的","教材补充词"],["wetland","n.","湿地","教材补充词"],["wheat","n.","小麦","教材补充词"],["wheelchair","n.","轮椅","教材补充词"],["wherever","adv. & conj.","无论去哪里；在任何地方","教材补充词"],["whoever","pron.","无论谁","教材补充词"],["widely","adv.","广泛地；普遍地","教材补充词"],["wig","n.","假发","教材补充词"],["wildfire","n.","野火","教材补充词"],["wildlife","n.","野生动物；野生生物","教材补充词"],["willing","adj.","乐意的；愿意的","教材补充词"],["wisdom","n.","智慧，才智","教材补充词"],["wisely","adv.","明智地","教材补充词"],["witness","n.","目击者；证人","教材补充词"],["wizard","n.","男巫","教材补充词"],["wonderland","n.","非常奇妙的地方；（童话中的）仙境，奇境","教材补充词"],["woodcarving","n.","木雕，木雕品","教材补充词"],["wooden","adj.","木制的；木头的","教材补充词"],["wool","n.","羊毛","教材补充词"],["workday","n.","工作日","教材补充词"],["working","adj.","工作的","教材补充词"],["workshop","n.","车间，工场","教材补充词"],["world-famous","adj.","举世闻名的","教材补充词"],["worried","adj.","担心的，烦恼的","教材补充词"],["wow","excl.","哇；呀","教材补充词"],["wrist","n.","腕（关节）","教材补充词"],["yeah","excl.","是的；对","教材补充词"],["yen","n.","（pl. yen）日元","教材补充词"],["yoga","n.","瑜伽","教材补充词"],["yourselves","pron.","你们自己","教材补充词"],["youthful","adj.","年轻的","教材补充词"],["yuan","n.","（pl. yuan）元","教材补充词"],["zebra","n.","（pl. zebra，zebras）斑马","教材补充词"],["zip（= zipper）","n.","拉链；拉锁","教材补充词"],["zone","n.","地区；地带；区域","教材补充词"],["zoom","v.","快速移动","教材补充词"]]}];
+
+    const BIOME_NAMES = [
+      "橡木平原", "繁花森林", "图书馆村", "温馨木屋", "烟花庆典",
+      "深海丛林", "红石工坊", "金苹果园", "村庄守卫", "附魔台阁",
+      "下界要塞", "末地神庙", "红石科技", "雪原冰刺", "终末秘境"
+    ];
+
+    const STORAGE_STARS = "mc2_vocab_stars_v1";
+    const STORAGE_MISTAKES = "mc2_vocab_mistakes_v1";
+    let starsMap = JSON.parse(localStorage.getItem(STORAGE_STARS) || "{}");
+    let mistakesList = JSON.parse(localStorage.getItem(STORAGE_MISTAKES) || "[]");
+
+    let questionsPerLevel = 15;
+    let soundEnabled = true;
+    let speechEnabled = true;
+    let activeTool = "pickaxe";
+
+    let currentUnitIndex = 0;
+    let isMistakeMode = false;
+    let sessionQueue = [];
+    let currentQIndex = 0;
+    let currentTargetWord = null;
+    let currentTargetSlot = 0;
+    let currentOptions = [];
+    let score = 0;
+    let combo = 0;
+    let maxCombo = 0;
+    let hearts = 4;
+    let correctCount = 0;
+    let totalAttempts = 0;
+    let sessionWrong = [];
+    let roundLocked = false;
+    let isPlaying = false;
+
+    // Web Audio API
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      if (type === "mine" || type === "place") {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type === "place" ? "triangle" : "square";
+        osc.frequency.setValueAtTime(type === "place" ? 240 : 340, now);
+        osc.frequency.exponentialRampToValueAtTime(120, now + 0.07);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.09);
+      } else if (type === "xp") {
+        [880, 1174.66].forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(f, now + idx * 0.06);
+          gain.gain.setValueAtTime(0.14, now + idx * 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.18);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now + idx * 0.06); osc.stop(now + idx * 0.06 + 0.2);
+        });
+      } else if (type === "hurt") {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(175, now);
+        osc.frequency.exponentialRampToValueAtTime(70, now + 0.22);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.24);
+      } else if (type === "win") {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(f, now + i * 0.09);
+          gain.gain.setValueAtTime(0.15, now + i * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.3);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now + i * 0.09); osc.stop(now + i * 0.09 + 0.32);
+        });
+      }
+    }
+
+    function speakWord(word) {
+      if (!speechEnabled || !window.speechSynthesis || !word) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(word);
+        u.lang = "en-US";
+        u.rate = 0.92;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    // ==================== THREE.JS 自由探索我的世界 ====================
+    const canvas = document.getElementById("game-canvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x7cc4ff);
+    scene.fog = new THREE.Fog(0x8fd3ff, 22, 68);
+
+    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 120);
+    scene.add(camera);
+
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x365314, 0.92);
+    scene.add(hemiLight);
+    const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+    sunLight.position.set(16, 28, 12);
+    scene.add(sunLight);
+
+    // 像素贴图
+    function makePixelTex(size, drawFn) {
+      const c = document.createElement("canvas");
+      c.width = size; c.height = size;
+      const ctx = c.getContext("2d");
+      drawFn(ctx, size);
+      const tex = new THREE.CanvasTexture(c);
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      return tex;
+    }
+
+    const grassTopTex = makePixelTex(16, (ctx) => {
+      const s = ["#4ade80", "#22c55e", "#16a34a", "#15803d"];
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        ctx.fillStyle = s[Math.floor(Math.random() * s.length)];
+        ctx.fillRect(x, y, 1, 1);
+      }
+    });
+    const dirtTex = makePixelTex(16, (ctx) => {
+      const s = ["#78350f", "#92400e", "#6b3410", "#5c2c0d"];
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        ctx.fillStyle = s[Math.floor(Math.random() * s.length)];
+        ctx.fillRect(x, y, 1, 1);
+      }
+    });
+    const grassSideTex = makePixelTex(16, (ctx) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const g = y < 4 || (y === 4 && (x % 3 === 0 || x % 5 === 0));
+        ctx.fillStyle = g ? (Math.random() > 0.4 ? "#22c55e" : "#16a34a") : ["#78350f", "#92400e", "#5c2c0d"][Math.floor(Math.random() * 3)];
+        ctx.fillRect(x, y, 1, 1);
+      }
+    });
+    const woodTex = makePixelTex(16, (ctx) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        ctx.fillStyle = (y % 4 === 0) ? "#78350f" : (Math.random() > 0.5 ? "#b45309" : "#92400e");
+        ctx.fillRect(x, y, 1, 1);
+      }
+    });
+    const oakLogTex = makePixelTex(16, (ctx) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        ctx.fillStyle = (x % 4 === 0) ? "#451a03" : (Math.random() > 0.5 ? "#78350f" : "#612c0b");
+        ctx.fillRect(x, y, 1, 1);
+      }
+    });
+    const leavesTex = makePixelTex(16, (ctx) => {
+      const s = ["#166534", "#15803d", "#14532d", "#22c55e"];
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        ctx.fillStyle = s[Math.floor(Math.random() * s.length)];
+        ctx.fillRect(x, y, 1, 1);
+      }
+    });
+    const stoneTex = makePixelTex(16, (ctx) => {
+      const s = ["#71717a", "#52525b", "#a1a1aa", "#3f3f46"];
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        ctx.fillStyle = s[Math.floor(Math.random() * s.length)];
+        ctx.fillRect(x, y, 1, 1);
+      }
+    });
+    function makeOreTex(oreColor) {
+      return makePixelTex(16, (ctx) => {
+        const s = ["#52525b", "#71717a", "#3f3f46"];
+        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+          ctx.fillStyle = s[Math.floor(Math.random() * s.length)];
+          ctx.fillRect(x, y, 1, 1);
+        }
+        ctx.fillStyle = oreColor;
+        [[3,3],[4,3],[3,4],[10,4],[11,4],[11,5],[5,10],[6,10],[6,11],[11,11],[12,11],[8,7]].forEach(([sx, sy]) => ctx.fillRect(sx, sy, 1, 1));
+      });
+    }
+
+    const grassMats = [
+      new THREE.MeshLambertMaterial({ map: grassSideTex }),
+      new THREE.MeshLambertMaterial({ map: grassSideTex }),
+      new THREE.MeshLambertMaterial({ map: grassTopTex }),
+      new THREE.MeshLambertMaterial({ map: dirtTex }),
+      new THREE.MeshLambertMaterial({ map: grassSideTex }),
+      new THREE.MeshLambertMaterial({ map: grassSideTex })
+    ];
+    const woodMat = new THREE.MeshLambertMaterial({ map: woodTex });
+    const logMat = new THREE.MeshLambertMaterial({ map: oakLogTex });
+    const leafMat = new THREE.MeshLambertMaterial({ map: leavesTex });
+    const stoneMat = new THREE.MeshLambertMaterial({ map: stoneTex });
+
+    // 可交互体素方块集合 (1x1x1 单位)
+    const BLOCK_SIZE = 1.6;
+    const unitCubeGeo = new THREE.BoxGeometry(BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+    const worldBlocks = []; // 可挖可放的普通世界方块
+
+    function addWorldBlock(gx, gy, gz, mat, removable = true) {
+      const m = new THREE.Mesh(unitCubeGeo, mat);
+      m.position.set(gx * BLOCK_SIZE, gy * BLOCK_SIZE, gz * BLOCK_SIZE);
+      m.userData = { isWorldBlock: true, removable, gx, gy, gz };
+      scene.add(m);
+      worldBlocks.push(m);
+      return m;
+    }
+
+    // 铺设大草坪基底 (不可挖穿，防止掉出世界)
+    grassTopTex.wrapS = grassTopTex.wrapT = THREE.RepeatWrapping;
+    grassTopTex.repeat.set(40, 40);
+    const baseFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(120, 120),
+      new THREE.MeshLambertMaterial({ map: grassTopTex })
+    );
+    baseFloor.rotation.x = -Math.PI / 2;
+    baseFloor.position.y = -BLOCK_SIZE * 0.5;
+    baseFloor.userData = { isFloor: true };
+    scene.add(baseFloor);
+
+    // 生成周围起伏草坡、橡树、村庄木屋
+    function buildVoxelWorld() {
+      // 四周小土坡
+      for (let x = -9; x <= 9; x++) {
+        for (let z = -11; z <= 6; z++) {
+          if (Math.abs(x) <= 5 && z >= -6 && z <= 3) continue; // 中央留空地放矿石和出生点
+          if (Math.random() > 0.68) {
+            addWorldBlock(x, 0, z, grassMats, true);
+            if (Math.abs(x) > 7 && Math.random() > 0.55) addWorldBlock(x, 1, z, grassMats, true);
+          }
+        }
+      }
+
+      // 橡树
+      function makeTree(tx, tz) {
+        for (let y = 0; y < 3; y++) addWorldBlock(tx, y, tz, logMat, true);
+        for (let lx = -1; lx <= 1; lx++) {
+          for (let lz = -1; lz <= 1; lz++) {
+            for (let ly = 3; ly <= 4; ly++) {
+              if (ly === 4 && Math.abs(lx) === 1 && Math.abs(lz) === 1) continue;
+              addWorldBlock(tx + lx, ly, tz + lz, leafMat, true);
+            }
+          }
+        }
+      }
+      makeTree(-7, -7);
+      makeTree(7, -8);
+      makeTree(-8, 2);
+      makeTree(8, 1);
+
+      // 左侧小型木屋（有屋顶、门洞与石墙）
+      const cx = -6, cz = -2;
+      for (let dx = 0; dx <= 2; dx++) {
+        for (let dz = 0; dz <= 2; dz++) {
+          for (let dy = 0; dy <= 1; dy++) {
+            if (dx === 1 && dz === 1) continue;
+            if (dx === 2 && dz === 1 && dy === 0) continue; // 朝向空地的门
+            addWorldBlock(cx + dx, dy, cz + dz, dy === 0 ? stoneMat : woodMat, true);
+          }
+          addWorldBlock(cx + dx, 2, cz + dz, woodMat, true);
+        }
+      }
+    }
+    buildVoxelWorld();
+
+    // 可爱体素绵羊（在草地上漫步）
+    const sheepList = [];
+    function spawnSheep(sx, sz) {
+      const g = new THREE.Group();
+      const woolMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+      const skinMat = new THREE.MeshLambertMaterial({ color: 0xfecdd3 });
+      const legMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 1.4), woolMat);
+      body.position.y = 0.85;
+      g.add(body);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 0.65), skinMat);
+      head.position.set(0, 1.1, 0.85);
+      g.add(head);
+      [[-0.35,-0.4],[0.35,-0.4],[-0.35,0.4],[0.35,0.4]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.5, 0.24), legMat);
+        leg.position.set(lx, 0.25, lz);
+        g.add(leg);
+      });
+      g.position.set(sx, -BLOCK_SIZE * 0.5, sz);
+      g.userData = { angle: Math.random() * Math.PI * 2, timer: 2 + Math.random() * 3 };
+      scene.add(g);
+      sheepList.push(g);
+    }
+    spawnSheep(6.5, -2.5);
+    spawnSheep(-3.5, -9.5);
+
+    // 太阳与像素白云
+    const mcSun = new THREE.Mesh(new THREE.BoxGeometry(6, 6, 0.5), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    mcSun.position.set(18, 26, -55);
+    scene.add(mcSun);
+
+    const mcClouds = [];
+    const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+    for (let i = 0; i < 12; i++) {
+      const c = new THREE.Mesh(new THREE.BoxGeometry(5 + Math.random() * 5, 1.0, 3 + Math.random() * 2), cloudMat);
+      c.position.set((Math.random() - 0.5) * 65, 14 + Math.random() * 4, (Math.random() - 0.5) * 65);
+      c.userData.speed = 0.6 + Math.random() * 0.7;
+      scene.add(c);
+      mcClouds.push(c);
+    }
+
+    // 右下角手持道具（钻石镐 / 方块）
+    const handGroup = new THREE.Group();
+    camera.add(handGroup);
+
+    const stickMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+    const diamondMat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.35, roughness: 0.25 });
+    const pickMesh = new THREE.Group();
+    const hMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.15, 0.11), stickMat);
+    hMesh.position.y = 0.42;
+    pickMesh.add(hMesh);
+    const hc = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.17, 0.17), diamondMat);
+    hc.position.y = 0.98;
+    pickMesh.add(hc);
+    const bf = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.15, 0.54), diamondMat);
+    bf.position.set(0, 0.92, -0.3); bf.rotation.x = 0.28;
+    pickMesh.add(bf);
+    const bb = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.15, 0.42), diamondMat);
+    bb.position.set(0, 0.93, 0.24); bb.rotation.x = -0.25;
+    pickMesh.add(bb);
+    handGroup.add(pickMesh);
+
+    const heldBlockMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), grassMats);
+    heldBlockMesh.position.set(0, 0.35, -0.1);
+    heldBlockMesh.visible = false;
+    handGroup.add(heldBlockMesh);
+
+    handGroup.position.set(1.15, -0.95, -1.75);
+    handGroup.rotation.set(0.35, -0.45, 0.2);
+
+    let handSwing = 0;
+
+    // 4 个发光单词矿石方块 + 悬浮名牌
+    const oreColors = ["#22d3ee", "#facc15", "#4ade80", "#f43f5e"];
+    const oreMats = oreColors.map(c => new THREE.MeshLambertMaterial({ map: makeOreTex(c) }));
+
+    function createWordTagTex(word, posText, highlight = false) {
+      const c = document.createElement("canvas");
+      c.width = 512; c.height = 190;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = highlight ? "rgba(21, 128, 61, 0.94)" : "rgba(15, 23, 42, 0.86)";
+      ctx.fillRect(4, 4, 504, 182);
+      ctx.strokeStyle = highlight ? "#86efac" : "#facc15";
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, 504, 182);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      let fs = 58;
+      if (word.length > 10) fs = 46;
+      if (word.length > 14) fs = 36;
+      ctx.font = `bold ${fs}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      ctx.fillText(word, 256, 82);
+
+      if (posText) {
+        ctx.fillStyle = "#6ee7b7";
+        ctx.font = "bold 28px monospace";
+        ctx.fillText(posText, 256, 144);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    const wordTargets = [];
+    for (let i = 0; i < 4; i++) {
+      const g = new THREE.Group();
+      const cube = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.75, 1.75), oreMats[i]);
+      g.add(cube);
+
+      // 细光柱方便在自由走动时也能一眼定位矿石
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.08, 12, 6),
+        new THREE.MeshBasicMaterial({ color: oreColors[i], transparent: true, opacity: 0.25 })
+      );
+      beam.position.y = 6.5;
+      g.add(beam);
+
+      const tag = new THREE.Mesh(new THREE.PlaneGeometry(2.85, 1.06), new THREE.MeshBasicMaterial({ transparent: true }));
+      tag.position.y = 1.65;
+      g.add(tag);
+
+      g.userData = { slot: i, cube, tag, basePos: new THREE.Vector3(), phase: i * 1.3 };
+      scene.add(g);
+      wordTargets.push(g);
+    }
+
+    // 第一人称玩家物理状态
+    const player = {
+      pos: new THREE.Vector3(0, 1.4, 3.2),
+      velY: 0,
+      yaw: 0,
+      pitch: -0.06,
+      onGround: true
+    };
+
+    function layoutWordTargets() {
+      const isPhone = window.innerWidth < 640;
+      const positions = isPhone
+        ? [[-2.0, 2.3, -4.5], [2.0, 2.3, -4.5], [-2.0, 0.2, -3.2], [2.0, 0.2, -3.2]]
+        : [[-5.0, 0.45, -4.2], [-1.7, 0.65, -5.0], [1.7, 0.65, -5.0], [5.0, 0.45, -4.2]];
+      wordTargets.forEach((t, i) => {
+        t.userData.basePos.set(...positions[i]);
+        t.scale.setScalar(isPhone ? 0.82 : 1.0);
+      });
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.fov = isPhone ? 72 : 64;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+    window.addEventListener("resize", layoutWordTargets);
+    layoutWordTargets();
+
+    // 粒子效果
+    const particles = [];
+    function spawnBurst(pos, col, count = 18) {
+      const geo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
+      for (let i = 0; i < count; i++) {
+        const p = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: col }));
+        p.position.copy(pos);
+        scene.add(p);
+        particles.push({
+          mesh: p,
+          vel: new THREE.Vector3((Math.random() - 0.5) * 0.22, Math.random() * 0.2 + 0.05, (Math.random() - 0.5) * 0.22),
+          life: 1.0
+        });
+      }
+    }
+
+    // ==================== 移动与视角控制 (键盘 + 触屏摇杆 + 拖拽转视角) ====================
+    const keys = {};
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      if (e.code === "Space" && player.onGround && isPlaying) {
+        player.velY = 0.24;
+        player.onGround = false;
+      }
+    });
+    window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+    // 虚拟摇杆
+    let joyVec = { x: 0, y: 0 };
+    const joyBase = document.getElementById("joystick-base");
+    const joyKnob = document.getElementById("joystick-knob");
+    let joyTouchId = null;
+
+    joyBase.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      joyTouchId = e.pointerId;
+      joyBase.setPointerCapture(e.pointerId);
+      updateJoy(e);
+    });
+    joyBase.addEventListener("pointermove", (e) => {
+      if (e.pointerId === joyTouchId) updateJoy(e);
+    });
+    function resetJoy(e) {
+      if (e.pointerId === joyTouchId) {
+        joyTouchId = null;
+        joyVec = { x: 0, y: 0 };
+        joyKnob.style.transform = "translate(0px, 0px)";
+      }
+    }
+    joyBase.addEventListener("pointerup", resetJoy);
+    joyBase.addEventListener("pointercancel", resetJoy);
+
+    function updateJoy(e) {
+      const r = joyBase.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      let dx = e.clientX - cx;
+      let dy = e.clientY - cy;
+      const maxR = r.width * 0.36;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyVec.x = dx / maxR;
+      joyVec.y = dy / maxR;
+    }
+
+    document.getElementById("btn-jump").addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      if (player.onGround && isPlaying) {
+        player.velY = 0.24;
+        player.onGround = false;
+      }
+    });
+
+    // 拖拽旋转视角 vs 轻点互动
+    let dragPointerId = null;
+    let dragStart = { x: 0, y: 0 };
+    let dragLast = { x: 0, y: 0 };
+    let totalDragDist = 0;
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (!isPlaying) return;
+      getAudioCtx();
+      dragPointerId = e.pointerId;
+      dragStart = { x: e.clientX, y: e.clientY };
+      dragLast = { x: e.clientX, y: e.clientY };
+      totalDragDist = 0;
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== dragPointerId || !isPlaying) return;
+      const dx = e.clientX - dragLast.x;
+      const dy = e.clientY - dragLast.y;
+      totalDragDist += Math.hypot(dx, dy);
+      dragLast = { x: e.clientX, y: e.clientY };
+      player.yaw -= dx * 0.0045;
+      player.pitch = Math.max(-1.15, Math.min(1.05, player.pitch - dy * 0.0045));
+    });
+
+    canvas.addEventListener("pointerup", (e) => {
+      if (e.pointerId !== dragPointerId) return;
+      dragPointerId = null;
+      // 轻点（非大幅拖拽视角）触发挖矿 / 放方块
+      if (totalDragDist < 12 && isPlaying) {
+        handleWorldClick(e.clientX, e.clientY);
+      }
+    });
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+
+    function handleWorldClick(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      pointerNdc.x = (px / rect.width) * 2 - 1;
+      pointerNdc.y = -(py / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+
+      // 1. 优先检测是否点击了 4 个单词矿石
+      if (!roundLocked) {
+        const oreHits = [];
+        wordTargets.forEach(t => { if (t.visible) oreHits.push(t.userData.cube, t.userData.tag); });
+        const hitOre = raycaster.intersectObjects(oreHits, false);
+        let chosenSlot = -1;
+
+        if (hitOre.length > 0) {
+          const obj = hitOre[0].object;
+          const found = wordTargets.find(t => t.userData.cube === obj || t.userData.tag === obj);
+          if (found) chosenSlot = found.userData.slot;
+        } else {
+          // 触屏容错半径
+          let bestDist = window.innerWidth < 640 ? 85 : 68;
+          wordTargets.forEach(t => {
+            if (!t.visible) return;
+            const proj = t.position.clone().project(camera);
+            if (proj.z > 1) return;
+            const sx = (proj.x * 0.5 + 0.5) * rect.width;
+            const sy = (-proj.y * 0.5 + 0.5) * rect.height;
+            const d = Math.hypot(px - sx, py - sy);
+            if (d < bestDist) { bestDist = d; chosenSlot = t.userData.slot; }
+          });
+        }
+
+        if (chosenSlot !== -1) {
+          handleWordChoice(chosenSlot);
+          return;
+        }
+      }
+
+      // 2. 与周围我的世界方块互动（挖掉或放置方块！）
+      handSwing = 1.0;
+      const interactables = [...worldBlocks, baseFloor];
+      const hits = raycaster.intersectObjects(interactables, false);
+      if (hits.length > 0 && hits[0].distance < 22) {
+        const hit = hits[0];
+        if (activeTool === "pickaxe") {
+          if (hit.object.userData.isWorldBlock && hit.object.userData.removable) {
+            playSound("mine");
+            spawnBurst(hit.object.position, "#84cc16", 12);
+            scene.remove(hit.object);
+            const idx = worldBlocks.indexOf(hit.object);
+            if (idx !== -1) worldBlocks.splice(idx, 1);
+          }
+        } else {
+          // 放置方块或火把
+          const normal = hit.face.normal;
+          const placePos = hit.object.userData.isFloor
+            ? new THREE.Vector3(
+                Math.round(hit.point.x / BLOCK_SIZE) * BLOCK_SIZE,
+                0,
+                Math.round(hit.point.z / BLOCK_SIZE) * BLOCK_SIZE
+              )
+            : hit.object.position.clone().add(normal.multiplyScalar(BLOCK_SIZE));
+
+          if (activeTool === "torch") {
+            const torch = new THREE.Group();
+            const stick = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.9, 0.22), woodMat);
+            stick.position.y = -0.35;
+            torch.add(stick);
+            const flame = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.26), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+            flame.position.y = 0.22;
+            torch.add(flame);
+            torch.position.copy(placePos);
+            torch.userData = { isWorldBlock: true, removable: true };
+            scene.add(torch);
+            worldBlocks.push(torch);
+          } else {
+            const mat = activeTool === "grass" ? grassMats : (activeTool === "wood" ? woodMat : stoneMat);
+            const nb = new THREE.Mesh(unitCubeGeo, mat);
+            nb.position.copy(placePos);
+            nb.userData = { isWorldBlock: true, removable: true };
+            scene.add(nb);
+            worldBlocks.push(nb);
+          }
+          playSound("place");
+        }
+      }
+    }
+
+    // 主循环
+    const clock = new THREE.Clock();
+    let screenShake = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // 玩家移动
+      if (isPlaying) {
+        let moveZ = 0, moveX = 0;
+        if (keys["KeyW"] || keys["ArrowUp"]) moveZ -= 1;
+        if (keys["KeyS"] || keys["ArrowDown"]) moveZ += 1;
+        if (keys["KeyA"] || keys["ArrowLeft"]) moveX -= 1;
+        if (keys["KeyD"] || keys["ArrowRight"]) moveX += 1;
+        moveX += joyVec.x;
+        moveZ += joyVec.y;
+
+        const speed = 7.5 * dt;
+        if (Math.abs(moveX) > 0.05 || Math.abs(moveZ) > 0.05) {
+          const sinY = Math.sin(player.yaw);
+          const cosY = Math.cos(player.yaw);
+          player.pos.x += (moveX * cosY + moveZ * sinY) * speed;
+          player.pos.z += (moveZ * cosY - moveX * sinY) * speed;
+          // 限制在世界探索区内
+          player.pos.x = Math.max(-18, Math.min(18, player.pos.x));
+          player.pos.z = Math.max(-18, Math.min(18, player.pos.z));
+        }
+
+        // 重力跳跃
+        player.velY -= 0.72 * dt;
+        player.pos.y += player.velY;
+        if (player.pos.y <= 1.4) {
+          player.pos.y = 1.4;
+          player.velY = 0;
+          player.onGround = true;
+        }
+      }
+
+      camera.position.copy(player.pos);
+      if (screenShake > 0) {
+        camera.position.x += (Math.random() - 0.5) * screenShake * 0.25;
+        screenShake = Math.max(0, screenShake - dt * 3.5);
+      }
+      camera.rotation.order = "YXZ";
+      camera.rotation.y = player.yaw;
+      camera.rotation.x = player.pitch;
+
+      // 手持道具摆动
+      if (handSwing > 0) {
+        handSwing = Math.max(0, handSwing - dt * 4.8);
+        const s = Math.sin(handSwing * Math.PI);
+        handGroup.rotation.x = 0.35 - s * 1.1;
+      } else {
+        handGroup.rotation.x = 0.35 + Math.sin(elapsed * 2.4) * 0.03;
+      }
+
+      // 云朵与绵羊漫步
+      for (const c of mcClouds) {
+        c.position.x += c.userData.speed * dt;
+        if (c.position.x > 36) c.position.x = -36;
+      }
+      for (const sh of sheepList) {
+        sh.userData.timer -= dt;
+        if (sh.userData.timer <= 0) {
+          sh.userData.angle += (Math.random() - 0.5) * 2.2;
+          sh.userData.timer = 2 + Math.random() * 3;
+        }
+        sh.position.x += Math.sin(sh.userData.angle) * 0.8 * dt;
+        sh.position.z += Math.cos(sh.userData.angle) * 0.8 * dt;
+        sh.position.x = Math.max(-14, Math.min(14, sh.position.x));
+        sh.position.z = Math.max(-14, Math.min(14, sh.position.z));
+        sh.rotation.y = sh.userData.angle;
+      }
+
+      // 单词矿石浮动
+      wordTargets.forEach(t => {
+        if (!t.visible) return;
+        const bp = t.userData.basePos;
+        t.position.set(bp.x, bp.y + Math.sin(elapsed * 2.2 + t.userData.phase) * 0.14, bp.z);
+        t.userData.cube.rotation.y += dt * 0.7;
+        t.userData.tag.lookAt(camera.position);
+      });
+
+      // 粒子
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.vel.y -= 0.012;
+        pt.mesh.position.add(pt.vel);
+        pt.mesh.rotation.x += 0.14;
+        pt.life -= dt * 1.6;
+        pt.mesh.scale.setScalar(Math.max(0.01, pt.life));
+        if (pt.life <= 0) { scene.remove(pt.mesh); particles.splice(i, 1); }
+      }
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // ==================== 答题与关卡逻辑 ====================
+    function showToast(text, isGood) {
+      const wrap = document.getElementById("toast-feedback");
+      const inner = document.getElementById("toast-inner");
+      inner.textContent = text;
+      inner.className = isGood
+        ? "px-4 py-1.5 rounded-lg text-sm sm:text-base font-extrabold shadow-lg border-2 bg-emerald-500 border-emerald-200 text-stone-950"
+        : "px-4 py-1.5 rounded-lg text-sm sm:text-base font-extrabold shadow-lg border-2 bg-rose-600 border-rose-300 text-white";
+      wrap.style.opacity = "1";
+      clearTimeout(wrap._timer);
+      wrap._timer = setTimeout(() => { wrap.style.opacity = "0"; }, 950);
+    }
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function updateHud() {
+      document.getElementById("hud-progress").textContent = `${Math.min(currentQIndex + 1, sessionQueue.length)}/${sessionQueue.length}`;
+      document.getElementById("hud-hearts").textContent = "❤️".repeat(Math.max(0, hearts)) + "🖤".repeat(Math.max(0, 4 - hearts));
+      document.getElementById("hud-score").textContent = score;
+      const cw = document.getElementById("hud-combo-wrap");
+      if (combo >= 2) {
+        cw.classList.remove("hidden"); cw.classList.add("flex");
+        document.getElementById("hud-combo").textContent = `🔥${combo}连击`;
+      } else {
+        cw.classList.add("hidden"); cw.classList.remove("flex");
+      }
+    }
+
+    function startLevel(unitIdx, mistakeOnly = false) {
+      isMistakeMode = mistakeOnly;
+      currentUnitIndex = unitIdx;
+      const unit = VOCAB_UNITS[unitIdx];
+      let pool = mistakeOnly ? mistakesList.slice() : unit.words.slice();
+      if (pool.length === 0) return;
+
+      sessionQueue = shuffle(pool).slice(0, mistakeOnly ? Math.min(20, pool.length) : Math.min(questionsPerLevel, pool.length));
+      currentQIndex = 0; score = 0; combo = 0; maxCombo = 0; hearts = 4;
+      correctCount = 0; totalAttempts = 0; sessionWrong = [];
+      isPlaying = true; roundLocked = false;
+
+      // 重置玩家出生点朝向矿石空地
+      player.pos.set(0, 1.4, 3.2);
+      player.yaw = 0;
+      player.pitch = -0.05;
+
+      document.getElementById("modal-levels").classList.add("hidden");
+      document.getElementById("modal-mistakes").classList.add("hidden");
+      document.getElementById("modal-result").classList.add("hidden");
+      document.getElementById("bottom-dock").classList.remove("hidden");
+      document.getElementById("touch-controls").classList.remove("hidden");
+      document.getElementById("crosshair").classList.remove("hidden");
+
+      document.getElementById("hud-unit-label").textContent = mistakeOnly ? "📕 错词合成" : `第${unit.id}关 · ${unit.name}`;
+      document.getElementById("btn-wordlist").classList.toggle("hidden", mistakeOnly);
+
+      loadRound();
+    }
+
+    function loadRound() {
+      if (currentQIndex >= sessionQueue.length || hearts <= 0) {
+        finishLevel(); return;
+      }
+      roundLocked = false;
+      currentTargetWord = sessionQueue[currentQIndex];
+
+      const unitPool = VOCAB_UNITS[currentUnitIndex] ? VOCAB_UNITS[currentUnitIndex].words : VOCAB_UNITS[0].words;
+      const distractors = [];
+      const used = new Set([currentTargetWord[0]]);
+      for (const w of shuffle(unitPool)) {
+        if (!used.has(w[0])) { used.add(w[0]); distractors.push(w); if (distractors.length === 3) break; }
+      }
+
+      currentTargetSlot = Math.floor(Math.random() * 4);
+      currentOptions = [];
+      let dIdx = 0;
+      for (let i = 0; i < 4; i++) currentOptions.push(i === currentTargetSlot ? currentTargetWord : (distractors[dIdx++] || currentTargetWord));
+
+      wordTargets.forEach((t, i) => {
+        t.visible = true;
+        const opt = currentOptions[i];
+        const tex = createWordTagTex(opt[0], opt[1], false);
+        if (t.userData.tag.material.map) t.userData.tag.material.map.dispose();
+        t.userData.tag.material.map = tex;
+        t.userData.tag.material.needsUpdate = true;
+      });
+
+      document.getElementById("prompt-pos").textContent = currentTargetWord[1] || "词汇";
+      document.getElementById("prompt-meaning").textContent = currentTargetWord[2];
+      updateHud();
+    }
+
+    function handleWordChoice(slot) {
+      roundLocked = true;
+      totalAttempts++;
+      handSwing = 1.0;
+      playSound("mine");
+
+      const targetObj = wordTargets[slot];
+      const chosenWord = currentOptions[slot];
+      const isCorrect = slot === currentTargetSlot;
+
+      if (isCorrect) {
+        combo++;
+        if (combo > maxCombo) maxCombo = combo;
+        correctCount++;
+        const pts = 100 + Math.min(combo - 1, 5) * 20;
+        score += pts;
+        playSound("xp");
+        speakWord(currentTargetWord[0]);
+        spawnBurst(targetObj.position, oreColors[slot], 24);
+        targetObj.visible = false;
+        showToast(`💎 挖出 ${currentTargetWord[0]}！+${pts}`, true);
+
+        setTimeout(() => { currentQIndex++; loadRound(); }, 500);
+      } else {
+        combo = 0; hearts--; screenShake = 1.0;
+        playSound("hurt");
+        spawnBurst(targetObj.position, "#ef4444", 16);
+        showToast(`💥 挖错 ${chosenWord[0]}！正解：${currentTargetWord[0]}`, false);
+        speakWord(currentTargetWord[0]);
+
+        if (!sessionWrong.some(w => w[0] === currentTargetWord[0])) sessionWrong.push(currentTargetWord);
+        if (!mistakesList.some(w => w[0] === currentTargetWord[0])) {
+          mistakesList.unshift(currentTargetWord);
+          if (mistakesList.length > 120) mistakesList.pop();
+          localStorage.setItem(STORAGE_MISTAKES, JSON.stringify(mistakesList));
+        }
+
+        const rightObj = wordTargets[currentTargetSlot];
+        const hiTex = createWordTagTex(currentTargetWord[0], currentTargetWord[1], true);
+        if (rightObj.userData.tag.material.map) rightObj.userData.tag.material.map.dispose();
+        rightObj.userData.tag.material.map = hiTex;
+        rightObj.userData.tag.material.needsUpdate = true;
+
+        updateHud();
+        setTimeout(() => { currentQIndex++; loadRound(); }, 1050);
+      }
+    }
+
+    function finishLevel() {
+      isPlaying = false;
+      wordTargets.forEach(t => t.visible = false);
+      document.getElementById("bottom-dock").classList.add("hidden");
+      document.getElementById("touch-controls").classList.add("hidden");
+      document.getElementById("crosshair").classList.add("hidden");
+
+      const acc = totalAttempts > 0 ? Math.round((correctCount / totalAttempts) * 100) : 0;
+      let earnedStars = 0;
+      if (hearts > 0) {
+        if (acc >= 90) earnedStars = 3;
+        else if (acc >= 70) earnedStars = 2;
+        else earnedStars = 1;
+        playSound("win");
+      } else playSound("hurt");
+
+      if (!isMistakeMode && earnedStars > 0) {
+        const unitId = VOCAB_UNITS[currentUnitIndex].id;
+        starsMap[unitId] = Math.max(starsMap[unitId] || 0, earnedStars);
+        localStorage.setItem(STORAGE_STARS, JSON.stringify(starsMap));
+      }
+
+      document.getElementById("result-icon").textContent = hearts > 0 ? "💎" : "🪨";
+      document.getElementById("result-title").textContent = hearts > 0 ? "世界探索通关！" : "生命耗尽，回出生点整备";
+      document.getElementById("result-sub").textContent = isMistakeMode ? "已完成本轮错词重挖" : `第${VOCAB_UNITS[currentUnitIndex].id}关 · ${VOCAB_UNITS[currentUnitIndex].name}`;
+      document.getElementById("result-stars").textContent = "⭐".repeat(earnedStars) + "☆".repeat(3 - earnedStars);
+      document.getElementById("res-score").textContent = score;
+      document.getElementById("res-acc").textContent = `${acc}%`;
+      document.getElementById("res-combo").textContent = maxCombo;
+
+      const wrongBox = document.getElementById("result-wrong-box");
+      if (sessionWrong.length > 0) {
+        wrongBox.classList.remove("hidden");
+        wrongBox.innerHTML = `<div class="text-rose-300 font-bold mb-1">本局错词 (${sessionWrong.length})：</div>` +
+          sessionWrong.map(w => `<div><span class="text-white font-semibold">${w[0]}</span> <span class="text-emerald-300">${w[1]}</span> — ${w[2]}</div>`).join("");
+      } else wrongBox.classList.add("hidden");
+
+      document.getElementById("btn-res-next").classList.toggle("hidden", isMistakeMode || currentUnitIndex >= VOCAB_UNITS.length - 1);
+      const mr = document.getElementById("modal-result");
+      mr.classList.remove("hidden"); mr.classList.add("flex");
+      renderLevelsGrid();
+    }
+
+    function renderLevelsGrid() {
+      const grid = document.getElementById("levels-grid");
+      let total = 0;
+      grid.innerHTML = VOCAB_UNITS.map((u, idx) => {
+        const s = starsMap[u.id] || 0;
+        total += s;
+        return `
+          <div class="bg-stone-900 border-2 border-stone-700 hover:border-emerald-400 rounded-lg p-3.5 flex flex-col justify-between gap-2.5 transition">
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="px-2 py-0.5 rounded bg-emerald-900/80 text-emerald-300 font-bold">第${u.id}关 · ${BIOME_NAMES[idx] || "世界"}</span>
+                <span class="text-stone-400">${u.words.length} 词</span>
+              </div>
+              <div class="font-bold text-sm sm:text-base text-white truncate">${u.name}</div>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <div class="text-amber-300 text-sm tracking-wider">${"⭐".repeat(s)}${"☆".repeat(3 - s)}</div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="openWordlist(${idx})" class="mc-btn-stone px-2.5 py-1.5 rounded text-xs text-stone-200">词表</button>
+                <button onclick="startLevel(${idx}, false)" class="mc-btn-green px-3 py-1.5 rounded text-xs">进入探索</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+      document.getElementById("total-stars").textContent = total;
+      document.getElementById("mistake-count").textContent = mistakesList.length;
+    }
+
+    window.openWordlist = function(idx) {
+      const u = VOCAB_UNITS[idx];
+      document.getElementById("wordlist-title").textContent = `第${u.id}关 · ${u.name}`;
+      document.getElementById("wordlist-sub").textContent = `共 ${u.words.length} 词 · 点击可朗读`;
+      document.getElementById("wordlist-body").innerHTML = u.words.map(w => `
+        <div onclick="speakWord('${w[0].replace(/'/g, "\\'")}')" class="p-2.5 rounded bg-stone-900 border border-stone-700 hover:border-emerald-400 cursor-pointer flex items-center justify-between gap-2">
+          <div>
+            <span class="font-bold text-white text-sm sm:text-base">${w[0]}</span>
+            <span class="text-xs text-emerald-300 font-mono ml-1.5">${w[1]}</span>
+            <div class="text-xs sm:text-sm text-stone-300 mt-0.5">${w[2]}</div>
+          </div>
+          <span class="text-emerald-300 text-sm">🔊</span>
+        </div>
+      `).join("");
+      const m = document.getElementById("modal-wordlist");
+      m.classList.remove("hidden"); m.classList.add("flex");
+    };
+
+    function renderMistakesModal() {
+      const body = document.getElementById("mistakes-body");
+      if (mistakesList.length === 0) {
+        body.innerHTML = `<div class="text-center py-10 text-stone-400 text-sm">暂无错词，继续保持！</div>`;
+      } else {
+        body.innerHTML = mistakesList.map(w => `
+          <div onclick="speakWord('${w[0].replace(/'/g, "\\'")}')" class="p-2.5 rounded bg-stone-900 border border-rose-500/30 cursor-pointer flex items-center justify-between gap-2">
+            <div>
+              <span class="font-bold text-white">${w[0]}</span>
+              <span class="text-xs text-emerald-300 font-mono ml-1.5">${w[1]}</span>
+              <div class="text-xs sm:text-sm text-stone-300 mt-0.5">${w[2]}</div>
+            </div>
+            <span class="text-emerald-300">🔊</span>
+          </div>
+        `).join("");
+      }
+      document.getElementById("mistake-count").textContent = mistakesList.length;
+    }
+
+    // 快捷物品栏切换
+    document.querySelectorAll(".hotbar-slot").forEach(btn => {
+      btn.onclick = () => {
+        activeTool = btn.dataset.tool;
+        document.querySelectorAll(".hotbar-slot").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        if (activeTool === "pickaxe") {
+          pickMesh.visible = true;
+          heldBlockMesh.visible = false;
+        } else {
+          pickMesh.visible = false;
+          heldBlockMesh.visible = true;
+          heldBlockMesh.material = activeTool === "grass" ? grassMats : (activeTool === "wood" ? woodMat : stoneMat);
+        }
+      };
+    });
+
+    document.getElementById("btn-levels").onclick = () => {
+      isPlaying = false;
+      wordTargets.forEach(t => t.visible = false);
+      document.getElementById("bottom-dock").classList.add("hidden");
+      document.getElementById("touch-controls").classList.add("hidden");
+      document.getElementById("crosshair").classList.add("hidden");
+      renderLevelsGrid();
+      document.getElementById("modal-levels").classList.remove("hidden");
+    };
+    document.getElementById("btn-wordlist").onclick = () => openWordlist(currentUnitIndex);
+    document.getElementById("btn-close-wordlist").onclick = () => document.getElementById("modal-wordlist").classList.add("hidden");
+    document.getElementById("btn-open-mistakes").onclick = () => {
+      renderMistakesModal();
+      const m = document.getElementById("modal-mistakes");
+      m.classList.remove("hidden"); m.classList.add("flex");
+    };
+    document.getElementById("btn-close-mistakes").onclick = () => document.getElementById("modal-mistakes").classList.add("hidden");
+    document.getElementById("btn-clear-mistakes").onclick = () => {
+      mistakesList = [];
+      localStorage.setItem(STORAGE_MISTAKES, "[]");
+      renderMistakesModal();
+    };
+    document.getElementById("btn-practice-mistakes").onclick = () => {
+      if (mistakesList.length > 0) startLevel(0, true);
+    };
+
+    document.querySelectorAll(".qcount-btn").forEach(btn => {
+      btn.onclick = () => {
+        questionsPerLevel = parseInt(btn.dataset.qcount, 10);
+        document.querySelectorAll(".qcount-btn").forEach(b => {
+          b.className = "qcount-btn px-2.5 py-1 rounded bg-stone-700 text-stone-200 border border-stone-500";
+        });
+        btn.className = "qcount-btn px-2.5 py-1 rounded bg-emerald-600 text-white font-bold border border-emerald-300";
+      };
+    });
+
+    document.getElementById("btn-speech").onclick = (e) => {
+      speechEnabled = !speechEnabled;
+      e.currentTarget.textContent = speechEnabled ? "🔊" : "🔇";
+    };
+    document.getElementById("btn-sound").onclick = (e) => {
+      soundEnabled = !soundEnabled;
+      e.currentTarget.textContent = soundEnabled ? "🎵" : "🔕";
+    };
+    document.getElementById("btn-replay-voice").onclick = () => {
+      if (currentTargetWord) speakWord(currentTargetWord[0]);
+    };
+
+    document.getElementById("btn-res-levels").onclick = () => {
+      document.getElementById("modal-result").classList.add("hidden");
+      document.getElementById("modal-levels").classList.remove("hidden");
+    };
+    document.getElementById("btn-res-retry").onclick = () => startLevel(currentUnitIndex, isMistakeMode);
+    document.getElementById("btn-res-next").onclick = () => {
+      if (currentUnitIndex < VOCAB_UNITS.length - 1) startLevel(currentUnitIndex + 1, false);
+    };
+
+    wordTargets.forEach(t => t.visible = false);
+    renderLevelsGrid();
+  </script>
+</body>
+</html>
