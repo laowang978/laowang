@@ -1,0 +1,2855 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D 植物大战僵尸 · Basic 1 英语单词大作战</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+SC:wght@500;700;900&display=swap');
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Fredoka', 'Noto Sans SC', sans-serif;
+      background: #4fa4e8;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* PVZ 经典木框与石框面板 */
+    .pvz-wood-panel {
+      background: linear-gradient(180deg, #8b5a2b 0%, #6b421c 50%, #523113 100%);
+      border: 4px solid #3b210a;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 220, 165, 0.35),
+        inset 0 -3px 0 rgba(25, 12, 2, 0.6),
+        0 10px 25px rgba(0, 0, 0, 0.55);
+      border-radius: 18px;
+    }
+
+    .pvz-stone-panel {
+      background: linear-gradient(180deg, #646b73 0%, #484e54 60%, #33383d 100%);
+      border: 4px solid #222629;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.22),
+        inset 0 -3px 0 rgba(0, 0, 0, 0.6),
+        0 10px 25px rgba(0, 0, 0, 0.6);
+      border-radius: 18px;
+    }
+
+    .pvz-seed-packet {
+      background: linear-gradient(180deg, #f3e7c3 0%, #dfd0a3 75%, #c5b482 100%);
+      border: 3px solid #4a3519;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.7),
+        0 4px 0 #3a2810,
+        0 6px 12px rgba(0, 0, 0, 0.4);
+      border-radius: 12px;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+    }
+
+    .pvz-seed-packet:hover:not(:disabled) {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.06);
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.85),
+        0 7px 0 #3a2810,
+        0 12px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .pvz-seed-packet:active:not(:disabled) {
+      transform: translateY(2px) scale(0.98);
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.5),
+        0 2px 0 #3a2810,
+        0 3px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    .pvz-btn-green {
+      background: linear-gradient(180deg, #7ed321 0%, #56ab11 55%, #3d8208 100%);
+      border: 3px solid #234d04;
+      color: #fff;
+      text-shadow: 0 2px 0 #1f4503;
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.45), 0 4px 0 #1f4503, 0 8px 15px rgba(0,0,0,0.35);
+      transition: all 0.12s ease;
+    }
+    .pvz-btn-green:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.07);
+    }
+    .pvz-btn-green:active {
+      transform: translateY(2px);
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.3), 0 1px 0 #1f4503;
+    }
+
+    .pvz-btn-amber {
+      background: linear-gradient(180deg, #ffca28 0%, #f59e0b 55%, #d97706 100%);
+      border: 3px solid #78350f;
+      color: #3b1904;
+      text-shadow: 0 1px 0 rgba(255,255,255,0.5);
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.6), 0 4px 0 #78350f, 0 8px 15px rgba(0,0,0,0.35);
+      transition: all 0.12s ease;
+    }
+    .pvz-btn-amber:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.06);
+    }
+    .pvz-btn-amber:active {
+      transform: translateY(2px);
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.4), 0 1px 0 #78350f;
+    }
+
+    .pvz-btn-red {
+      background: linear-gradient(180deg, #ef4444 0%, #dc2626 55%, #991b1b 100%);
+      border: 3px solid #450a0a;
+      color: #fff;
+      text-shadow: 0 2px 0 #450a0a;
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.35), 0 4px 0 #450a0a;
+      transition: all 0.12s ease;
+    }
+    .pvz-btn-red:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+    }
+
+    @keyframes shakeAnim {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shakeAnim 0.35s ease-in-out;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.85); }
+      20% { opacity: 1; transform: translate(-50%, -12px) scale(1.08); }
+      100% { opacity: 0; transform: translate(-50%, -55px) scale(0.95); }
+    }
+    .floating-toast {
+      animation: floatUp 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes pulseRed {
+      0%, 100% { box-shadow: inset 0 0 0 0 rgba(220, 38, 38, 0); }
+      50% { box-shadow: inset 0 0 90px 28px rgba(220, 38, 38, 0.65); }
+    }
+    .damage-flash {
+      animation: pulseRed 0.65s ease-out;
+    }
+
+    @keyframes keyHintGlow {
+      0%, 100% {
+        transform: translateY(-2px) scale(1.04);
+        box-shadow: 0 0 0 3px #facc15, 0 0 18px 4px rgba(250, 204, 21, 0.85), 0 4px 0 #78350f;
+      }
+      50% {
+        transform: translateY(-4px) scale(1.09);
+        box-shadow: 0 0 0 4px #fef08a, 0 0 26px 8px rgba(250, 204, 21, 1), 0 6px 0 #78350f;
+      }
+    }
+    .kbd-key {
+      background: linear-gradient(180deg, #faf3dc 0%, #e5d5a7 80%, #cbb884 100%);
+      border: 2px solid #4a3519;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.8), 0 3px 0 #3a2810;
+      color: #291806;
+      border-radius: 8px;
+      font-weight: 800;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+    .kbd-key:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #3a2810;
+    }
+    .kbd-key-hint {
+      background: linear-gradient(180deg, #fef08a 0%, #facc15 65%, #eab308 100%) !important;
+      border-color: #854d0e !important;
+      color: #422006 !important;
+      animation: keyHintGlow 1.05s infinite ease-in-out;
+      z-index: 2;
+    }
+    .kbd-key-wrong {
+      background: linear-gradient(180deg, #fca5a5 0%, #ef4444 100%) !important;
+      border-color: #7f1d1d !important;
+      color: #fff !important;
+    }
+
+    /* 单元列表自定义滚动条 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(30, 16, 5, 0.4);
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #a4713e;
+      border-radius: 8px;
+      border: 2px solid #4a2c0f;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL 画布 -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- 进屋受击红屏闪烁层 -->
+  <div id="damage-overlay" class="pointer-events-none fixed inset-0 z-20"></div>
+
+  <!-- 战斗飘字提示容器 -->
+  <div id="floating-feedback" class="pointer-events-none fixed inset-0 z-30 overflow-hidden"></div>
+
+  <!-- ==================== 顶部 HUD（局内） ==================== -->
+  <div id="top-hud" class="hidden fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- 左侧：返回、单元/模式徽章、阳光得分 -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btn-back-menu" class="pvz-btn-amber px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1 cursor-pointer">
+        <span>🏡</span>
+        <span>选关菜单</span>
+      </button>
+
+      <div class="pvz-wood-panel px-3 py-1.5 flex items-center gap-2.5 text-amber-100">
+        <span id="hud-unit-badge" class="bg-amber-950/70 border border-amber-500/40 px-2.5 py-0.5 rounded-lg text-xs sm:text-sm font-bold text-amber-300">
+          UNIT 1
+        </span>
+        <span id="hud-mode-badge" class="text-xs sm:text-sm font-bold text-lime-300">
+          开战模式
+        </span>
+      </div>
+
+      <!-- 阳光 / 得分 -->
+      <div class="pvz-seed-packet px-3 py-1 flex items-center gap-1.5">
+        <span class="text-lg sm:text-xl">☀️</span>
+        <span id="hud-score" class="font-extrabold text-amber-950 text-sm sm:text-base">0</span>
+      </div>
+    </div>
+
+    <!-- 中间：进度条与进屋计数 -->
+    <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+      <div class="pvz-wood-panel px-3 py-1.5 flex items-center gap-2 text-white text-xs sm:text-sm font-bold">
+        <span>进度:</span>
+        <div class="w-20 sm:w-28 h-3 bg-amber-950 rounded-full overflow-hidden border border-amber-700">
+          <div id="hud-progress-bar" class="h-full bg-gradient-to-r from-lime-400 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <span id="hud-progress-text" class="text-amber-200">0/0</span>
+      </div>
+
+      <!-- 进屋次数（满 5 次失败） -->
+      <div id="hud-house-box" class="pvz-stone-panel px-3 py-1.5 flex items-center gap-2 text-white text-xs sm:text-sm font-bold">
+        <span class="text-red-300">🏠 僵尸进屋:</span>
+        <div id="hud-house-hearts" class="flex items-center gap-1"></div>
+        <span id="hud-breach-text" class="text-amber-300 font-extrabold">0/5</span>
+      </div>
+    </div>
+
+    <!-- 右侧：视角与音效开关 -->
+    <div class="flex items-center gap-1.5 pointer-events-auto">
+      <button id="btn-camera-toggle" title="切换3D视角" class="pvz-wood-panel px-2.5 py-1.5 text-amber-100 hover:text-white text-xs sm:text-sm font-bold cursor-pointer">
+        🎥 视角
+      </button>
+      <button id="btn-sound-toggle" title="音效开关" class="pvz-wood-panel px-2.5 py-1.5 text-amber-100 hover:text-white text-xs sm:text-sm font-bold cursor-pointer">
+        🔊
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 开战模式底部 HUD ==================== -->
+  <div id="battle-hud" class="hidden fixed bottom-0 left-0 right-0 z-20 p-2 sm:p-4 flex flex-col items-center pointer-events-none">
+    <div class="pvz-wood-panel px-4 py-1.5 mb-2 flex items-center gap-3 pointer-events-auto max-w-xl w-full justify-between">
+      <div class="flex items-center gap-2 text-xs sm:text-sm text-amber-100">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+        <span>已自动锁定最近僵尸：<strong id="battle-closest-zh" class="text-yellow-300 text-sm sm:text-base">侦察中...</strong></span>
+      </div>
+      <button id="btn-battle-hint" class="bg-amber-950/80 hover:bg-amber-900 text-amber-300 border border-amber-500/40 px-2.5 py-0.5 rounded-lg text-xs font-bold cursor-pointer shrink-0">
+        🔊 朗读提示
+      </button>
+    </div>
+
+    <div id="battle-options-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 w-full max-w-4xl pointer-events-auto"></div>
+  </div>
+
+  <!-- ==================== 拼写模式底部 HUD（虚拟键盘高亮提示） ==================== -->
+  <div id="spelling-hud" class="hidden fixed bottom-0 left-0 right-0 z-20 p-1.5 sm:p-3 flex flex-col items-center pointer-events-none">
+    <div class="pvz-wood-panel w-full max-w-4xl p-2.5 sm:p-3.5 pointer-events-auto text-amber-50">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+          <span class="bg-sky-700/90 border border-sky-300/50 text-sky-100 px-2.5 py-0.5 rounded-lg text-xs font-bold">
+            🔒 已锁定最近单词
+          </span>
+          <span id="spell-target-zh" class="text-base sm:text-xl font-black text-yellow-300 drop-shadow">
+            哭
+          </span>
+          <span class="hidden md:inline text-[11px] text-amber-200/80">(必须先完成当前锁定单词)</span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button id="btn-spell-speak" class="pvz-btn-amber px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1">
+            <span>🔊</span>
+            <span>听发音</span>
+          </button>
+          <button id="btn-spell-reveal-letter" class="pvz-btn-green px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1">
+            <span>💡</span>
+            <span>提示一字母</span>
+          </button>
+          <button id="btn-spell-hint-toggle" class="bg-amber-950/85 border border-yellow-400/60 text-yellow-300 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer">
+            ⌨️ 键盘提示: 开
+          </button>
+        </div>
+      </div>
+
+      <div id="spell-slots-container" class="bg-amber-950/75 border-2 border-amber-700/70 rounded-xl px-3 py-2 mb-2.5 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 min-h-[46px] sm:min-h-[54px]"></div>
+
+      <div id="spell-keyboard" class="flex flex-col gap-1 sm:gap-1.5 select-none"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 学习模式底部 HUD ==================== -->
+  <div id="study-hud" class="hidden fixed inset-x-0 bottom-3 sm:bottom-6 z-20 px-3 flex justify-center pointer-events-none">
+    <div class="pvz-wood-panel w-full max-w-2xl p-4 sm:p-6 pointer-events-auto text-amber-50">
+      <div class="flex items-center justify-between mb-3">
+        <span class="bg-lime-700/80 border border-lime-400/50 text-lime-100 px-3 py-1 rounded-full text-xs sm:text-sm font-bold">
+          🌱 单词特训营 · 先认读再发射豌豆巩固
+        </span>
+        <span id="study-counter" class="text-amber-300 font-extrabold text-sm sm:text-base">1 / 20</span>
+      </div>
+
+      <div class="bg-amber-950/65 border-2 border-amber-600/50 rounded-2xl p-4 sm:p-5 text-center mb-4 relative">
+        <button id="btn-study-speak" class="absolute top-3 right-3 pvz-btn-amber px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1 cursor-pointer">
+          <span>🔊</span>
+          <span>发音</span>
+        </button>
+
+        <div id="study-english" class="text-2xl sm:text-4xl font-extrabold text-yellow-300 tracking-wide mb-2 drop-shadow">
+          cry
+        </div>
+
+        <div id="study-meaning-box" class="transition-all duration-200">
+          <div id="study-chinese" class="text-lg sm:text-2xl font-bold text-emerald-300">
+            哭
+          </div>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <div class="text-xs text-amber-200/90 mb-2 font-bold flex items-center justify-between">
+          <span>🎯 选择正确的中文释义，让豌豆射手击退靶子僵尸进入下一词：</span>
+          <button id="btn-study-skip" class="underline text-amber-300 hover:text-white cursor-pointer">跳过此词 →</button>
+        </div>
+        <div id="study-choices" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 主菜单 / 选关弹窗 ==================== -->
+  <div id="menu-modal" class="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-5 bg-black/55 backdrop-blur-xs">
+    <div class="pvz-wood-panel w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden text-amber-50">
+      <div class="p-4 sm:p-5 bg-gradient-to-r from-amber-950/80 via-amber-900/60 to-amber-950/80 border-b-2 border-amber-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-2xl sm:text-3xl">🌻</span>
+            <h1 class="text-xl sm:text-3xl font-black text-yellow-300 tracking-wide drop-shadow">
+              3D 植物大战僵尸 · 英语单词大作战
+            </h1>
+          </div>
+          <p class="text-xs sm:text-sm text-amber-200/90 mt-1">
+            僵尸背着<span class="text-lime-300 font-bold">中文释义</span>入侵草坪！选择单元与模式开始守护戴夫的房子！
+          </p>
+        </div>
+      </div>
+
+      <!-- 模式选择 -->
+      <div class="p-4 sm:px-6 pt-4 pb-2">
+        <div class="text-xs sm:text-sm font-bold text-amber-200 mb-2">第一步：选择游戏模式</div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-3">
+          <button id="select-mode-study" class="mode-card pvz-seed-packet p-3 text-left cursor-pointer ring-4 ring-lime-400">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-base sm:text-lg font-black text-emerald-900">📖 学习模式</span>
+              <span class="bg-emerald-700 text-white text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0">先学后练</span>
+            </div>
+            <p class="text-xs text-amber-950/85 mt-1 font-medium leading-snug">
+              逐词认读英文、中文与发音，答对触发豌豆射击；学完本单元后显示“再来一次”。
+            </p>
+          </button>
+
+          <button id="select-mode-battle" class="mode-card pvz-seed-packet p-3 text-left cursor-pointer opacity-90">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-base sm:text-lg font-black text-red-900">⚔️ 开战模式</span>
+              <span class="bg-red-700 text-white text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0">实战防守</span>
+            </div>
+            <p class="text-xs text-amber-950/85 mt-1 font-medium leading-snug">
+              僵尸背<strong>中文释义</strong>推进，选英文卡片发射豌豆；进屋 <strong>5次</strong> 即失败！
+            </p>
+          </button>
+
+          <button id="select-mode-spelling" class="mode-card pvz-seed-packet p-3 text-left cursor-pointer opacity-90">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-base sm:text-lg font-black text-sky-900">⌨️ 拼写模式</span>
+              <span class="bg-sky-700 text-white text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0">键盘提示</span>
+            </div>
+            <p class="text-xs text-amber-950/85 mt-1 font-medium leading-snug">
+              根据僵尸背上的<strong>中文释义</strong>拼写英文！虚拟键盘金色高亮提示下一个字母，拼完发射豌豆！
+            </p>
+          </button>
+        </div>
+      </div>
+
+      <!-- 单元网格与搜索预览 -->
+      <div class="px-4 sm:px-6 py-2 flex-1 overflow-y-auto">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+          <span class="text-xs sm:text-sm font-bold text-amber-200">第二步：选择单元 (UNIT 1 ~ UNIT 12，共 12 个单元 / 240 词)</span>
+          <div class="flex items-center gap-2">
+            <input id="unit-search-input" type="text" placeholder="🔍 搜索单元或单词 (如 UNIT 3 / cry)..." class="bg-amber-950/80 border border-amber-600/60 rounded-lg px-2.5 py-1 text-xs text-amber-100 placeholder-amber-300/50 focus:outline-none focus:border-yellow-400 w-44 sm:w-52" />
+            <span id="selected-unit-summary" class="text-xs text-lime-300 font-bold shrink-0">当前已选: UNIT 1 (20词)</span>
+          </div>
+        </div>
+
+        <div id="unit-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 pb-2 max-h-48 overflow-y-auto pr-1"></div>
+
+        <div class="mt-2 bg-amber-950/60 border border-amber-700/50 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-1.5">
+            <span id="preview-unit-title" class="text-xs font-bold text-yellow-300">UNIT 1 词汇预览</span>
+            <span class="text-[11px] text-amber-300/80">点击单词可试听发音</span>
+          </div>
+          <div id="preview-word-chips" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <!-- 底部开始按钮 -->
+      <div class="p-4 sm:px-6 bg-amber-950/80 border-t-2 border-amber-700/60 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="text-xs text-amber-200/80 text-center sm:text-left">
+          提示：可拖动鼠标旋转观察3D草坪；开战模式支持数字键 <kbd class="px-1.5 py-0.5 bg-amber-900 rounded border border-amber-600">1</kbd>-<kbd class="px-1.5 py-0.5 bg-amber-900 rounded border border-amber-600">4</kbd> 快捷发射！
+        </div>
+        <button id="btn-start-game" class="pvz-btn-green w-full sm:w-auto px-8 py-3 rounded-2xl text-lg sm:text-xl font-black tracking-wider cursor-pointer flex items-center justify-center gap-2">
+          <span>🚀</span>
+          <span id="btn-start-text">开始学习 UNIT 1</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 结算弹窗（学习完成 / 胜利 / 失败） ==================== -->
+  <div id="end-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
+    <div id="end-modal-card" class="pvz-wood-panel w-full max-w-md p-6 text-center text-amber-50">
+      <div id="end-icon" class="text-5xl sm:text-6xl mb-2">🏆</div>
+      <h2 id="end-title" class="text-2xl sm:text-3xl font-black text-yellow-300 mb-2">
+        单元学习完成！
+      </h2>
+      <p id="end-subtitle" class="text-sm sm:text-base text-amber-100 mb-4 leading-relaxed">
+        你已经掌握了本单元的全部单词！
+      </p>
+
+      <div class="bg-amber-950/70 border border-amber-700/60 rounded-xl p-3 mb-5 grid grid-cols-3 gap-2 text-center">
+        <div>
+          <div class="text-[11px] text-amber-300">单元</div>
+          <div id="end-stat-unit" class="font-extrabold text-sm sm:text-base text-white">UNIT 1</div>
+        </div>
+        <div>
+          <div class="text-[11px] text-amber-300">得分/阳光</div>
+          <div id="end-stat-score" class="font-extrabold text-sm sm:text-base text-yellow-300">1400</div>
+        </div>
+        <div>
+          <div class="text-[11px] text-amber-300">进屋次数</div>
+          <div id="end-stat-breach" class="font-extrabold text-sm sm:text-base text-emerald-300">0 / 5</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2.5">
+        <button id="btn-play-again" class="pvz-btn-green w-full py-3 rounded-xl text-lg font-black cursor-pointer">
+          🔄 再来一次
+        </button>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="btn-switch-mode" class="pvz-btn-amber py-2.5 rounded-xl text-sm font-bold cursor-pointer">
+            ⚔️ 切换模式
+          </button>
+          <button id="btn-end-menu" class="pvz-stone-panel py-2.5 rounded-xl text-sm font-bold text-amber-100 hover:text-white cursor-pointer">
+            🏡 返回选关
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. BUILT-IN VOCABULARY DATABASE (Basic 1 UNIT 1 ~ UNIT 12，共 12 单元 240 词)
+     * ============================================================================
+     */
+    const BUILTIN_UNITS = [
+      {
+        "id": "UNIT 1",
+        "title": "UNIT 1 · 哭、开车、好笑的",
+        "words": [
+          { "en": "cry", "zh": "哭" },
+          { "en": "drive", "zh": "开车" },
+          { "en": "funny", "zh": "好笑的" },
+          { "en": "hope", "zh": "希望" },
+          { "en": "laugh", "zh": "大笑" },
+          { "en": "nice", "zh": "友善的" },
+          { "en": "smile", "zh": "微笑" },
+          { "en": "strong", "zh": "强壮的" },
+          { "en": "student", "zh": "学生" },
+          { "en": "young", "zh": "年轻的" },
+          { "en": "big", "zh": "大的" },
+          { "en": "boy", "zh": "男孩" },
+          { "en": "child", "zh": "孩子" },
+          { "en": "have", "zh": "有" },
+          { "en": "loud", "zh": "吵闹的" },
+          { "en": "story", "zh": "故事" },
+          { "en": "swim", "zh": "游泳" },
+          { "en": "today", "zh": "今天" },
+          { "en": "watch", "zh": "观看" },
+          { "en": "worry", "zh": "担心" }
+        ]
+      },
+      {
+        "id": "UNIT 2",
+        "title": "UNIT 2 · 能、孤单的、动物",
+        "words": [
+          { "en": "able", "zh": "能" },
+          { "en": "alone", "zh": "孤单的" },
+          { "en": "animal", "zh": "动物" },
+          { "en": "become", "zh": "成为" },
+          { "en": "call", "zh": "叫喊" },
+          { "en": "catch", "zh": "接住" },
+          { "en": "country", "zh": "乡村" },
+          { "en": "monkey", "zh": "猴子" },
+          { "en": "thin", "zh": "薄的" },
+          { "en": "word", "zh": "单词" },
+          { "en": "baby", "zh": "婴儿" },
+          { "en": "clean", "zh": "清理" },
+          { "en": "eat", "zh": "吃" },
+          { "en": "enjoy", "zh": "喜欢" },
+          { "en": "family", "zh": "家庭" },
+          { "en": "fruit", "zh": "水果" },
+          { "en": "jump", "zh": "跳" },
+          { "en": "kind", "zh": "种类" },
+          { "en": "man", "zh": "男人" },
+          { "en": "parent", "zh": "父亲或母亲" }
+        ]
+      },
+      {
+        "id": "UNIT 3",
+        "title": "UNIT 3 · 地址、下午、来",
+        "words": [
+          { "en": "address", "zh": "地址" },
+          { "en": "afternoon", "zh": "下午" },
+          { "en": "come", "zh": "来" },
+          { "en": "home", "zh": "家" },
+          { "en": "letter", "zh": "信" },
+          { "en": "lunch", "zh": "午饭" },
+          { "en": "make", "zh": "做" },
+          { "en": "need", "zh": "需要" },
+          { "en": "people", "zh": "人" },
+          { "en": "start", "zh": "开始" },
+          { "en": "cook", "zh": "烹饪" },
+          { "en": "day", "zh": "天" },
+          { "en": "drink", "zh": "喝" },
+          { "en": "front", "zh": "前面" },
+          { "en": "great", "zh": "很棒的" },
+          { "en": "play", "zh": "玩耍" },
+          { "en": "see", "zh": "看到" },
+          { "en": "send", "zh": "发送" },
+          { "en": "small", "zh": "小的" },
+          { "en": "time", "zh": "时间" }
+        ]
+      },
+      {
+        "id": "UNIT 4",
+        "title": "UNIT 4 · 再次、坏的、买",
+        "words": [
+          { "en": "again", "zh": "再次" },
+          { "en": "bad", "zh": "坏的" },
+          { "en": "buy", "zh": "买" },
+          { "en": "end", "zh": "结尾" },
+          { "en": "find", "zh": "找到" },
+          { "en": "friend", "zh": "朋友" },
+          { "en": "say", "zh": "说出" },
+          { "en": "speak", "zh": "讲话" },
+          { "en": "sweet", "zh": "甜的" },
+          { "en": "true", "zh": "真的" },
+          { "en": "answer", "zh": "答案" },
+          { "en": "learn", "zh": "学习" },
+          { "en": "like", "zh": "喜欢" },
+          { "en": "long", "zh": "长的" },
+          { "en": "minute", "zh": "分钟" },
+          { "en": "sing", "zh": "唱歌" },
+          { "en": "sit", "zh": "坐" },
+          { "en": "star", "zh": "主演" },
+          { "en": "think", "zh": "考虑" },
+          { "en": "town", "zh": "城镇" }
+        ]
+      },
+      {
+        "id": "UNIT 5",
+        "title": "UNIT 5 · 早饭、搬、便宜的",
+        "words": [
+          { "en": "breakfast", "zh": "早饭" },
+          { "en": "carry", "zh": "搬" },
+          { "en": "cheap", "zh": "便宜的" },
+          { "en": "count", "zh": "数数" },
+          { "en": "cut", "zh": "切" },
+          { "en": "early", "zh": "早" },
+          { "en": "finish", "zh": "完成" },
+          { "en": "flower", "zh": "花" },
+          { "en": "food", "zh": "食物" },
+          { "en": "vegetable", "zh": "蔬菜" },
+          { "en": "begin", "zh": "开始" },
+          { "en": "excuse", "zh": "借口" },
+          { "en": "heavy", "zh": "重的" },
+          { "en": "market", "zh": "市场" },
+          { "en": "meat", "zh": "肉" },
+          { "en": "money", "zh": "钱" },
+          { "en": "put", "zh": "存放" },
+          { "en": "station", "zh": "车站" },
+          { "en": "visit", "zh": "拜访" },
+          { "en": "yesterday", "zh": "昨天" }
+        ]
+      },
+      {
+        "id": "UNIT 6",
+        "title": "UNIT 6 · 寒冷的、黑的、晚餐",
+        "words": [
+          { "en": "cold", "zh": "寒冷的" },
+          { "en": "dark", "zh": "黑的" },
+          { "en": "dinner", "zh": "晚餐" },
+          { "en": "dish", "zh": "碟子" },
+          { "en": "evening", "zh": "傍晚" },
+          { "en": "sick", "zh": "生病的" },
+          { "en": "snowy", "zh": "下雪的" },
+          { "en": "sugar", "zh": "糖" },
+          { "en": "tea", "zh": "茶" },
+          { "en": "world", "zh": "世界" },
+          { "en": "hard", "zh": "困难的" },
+          { "en": "late", "zh": "晚的" },
+          { "en": "life", "zh": "生活" },
+          { "en": "look", "zh": "看" },
+          { "en": "love", "zh": "爱" },
+          { "en": "night", "zh": "晚上" },
+          { "en": "same", "zh": "一样的" },
+          { "en": "sleep", "zh": "睡觉" },
+          { "en": "water", "zh": "水" },
+          { "en": "weak", "zh": "弱的" }
+        ]
+      },
+      {
+        "id": "UNIT 7",
+        "title": "UNIT 7 · 很好的、给、帮助",
+        "words": [
+          { "en": "fine", "zh": "很好的" },
+          { "en": "give", "zh": "给" },
+          { "en": "help", "zh": "帮助" },
+          { "en": "hour", "zh": "小时" },
+          { "en": "meet", "zh": "聚会" },
+          { "en": "page", "zh": "页" },
+          { "en": "pay", "zh": "支付" },
+          { "en": "rain", "zh": "下雨" },
+          { "en": "sell", "zh": "卖" },
+          { "en": "tree", "zh": "树" },
+          { "en": "chair", "zh": "椅子" },
+          { "en": "hear", "zh": "听到" },
+          { "en": "number", "zh": "数字" },
+          { "en": "park", "zh": "公园" },
+          { "en": "poor", "zh": "贫穷的" },
+          { "en": "ready", "zh": "准备好的" },
+          { "en": "ride", "zh": "骑车" },
+          { "en": "table", "zh": "桌子" },
+          { "en": "work", "zh": "工作" },
+          { "en": "write", "zh": "写" }
+        ]
+      },
+      {
+        "id": "UNIT 8",
+        "title": "UNIT 8 · 门、容易的、长大",
+        "words": [
+          { "en": "door", "zh": "门" },
+          { "en": "easy", "zh": "容易的" },
+          { "en": "grow", "zh": "长大" },
+          { "en": "hate", "zh": "讨厌" },
+          { "en": "morning", "zh": "早晨" },
+          { "en": "music", "zh": "音乐" },
+          { "en": "o'clock", "zh": "整点" },
+          { "en": "ring", "zh": "戒指" },
+          { "en": "stop", "zh": "停止" },
+          { "en": "study", "zh": "学习" },
+          { "en": "mirror", "zh": "镜子" },
+          { "en": "nurse", "zh": "护士" },
+          { "en": "pocket", "zh": "口袋" },
+          { "en": "pretty", "zh": "美丽的" },
+          { "en": "problem", "zh": "问题" },
+          { "en": "pull", "zh": "拉" },
+          { "en": "sad", "zh": "难过的" },
+          { "en": "try", "zh": "尽力" },
+          { "en": "want", "zh": "想要" },
+          { "en": "wrong", "zh": "错误的" }
+        ]
+      },
+      {
+        "id": "UNIT 9",
+        "title": "UNIT 9 · 高、存放、知道",
+        "words": [
+          { "en": "high", "zh": "高" },
+          { "en": "keep", "zh": "存放" },
+          { "en": "know", "zh": "知道" },
+          { "en": "let", "zh": "让" },
+          { "en": "move", "zh": "移动" },
+          { "en": "pass", "zh": "传递" },
+          { "en": "point", "zh": "指" },
+          { "en": "push", "zh": "推" },
+          { "en": "quick", "zh": "快的" },
+          { "en": "together", "zh": "一起" },
+          { "en": "fall", "zh": "摔倒" },
+          { "en": "lady", "zh": "女士" },
+          { "en": "rest", "zh": "休息" },
+          { "en": "run", "zh": "跑步" },
+          { "en": "season", "zh": "赛季" },
+          { "en": "short", "zh": "矮的" },
+          { "en": "sky", "zh": "天空" },
+          { "en": "stand", "zh": "站立" },
+          { "en": "tall", "zh": "高的" },
+          { "en": "wear", "zh": "穿" }
+        ]
+      },
+      {
+        "id": "UNIT 10",
+        "title": "UNIT 10 · 瓶子、变化、冷的",
+        "words": [
+          { "en": "bottle", "zh": "瓶子" },
+          { "en": "change", "zh": "变化" },
+          { "en": "cool", "zh": "冷的" },
+          { "en": "cover", "zh": "盖" },
+          { "en": "dry", "zh": "擦干" },
+          { "en": "egg", "zh": "鸡蛋" },
+          { "en": "expensive", "zh": "贵的" },
+          { "en": "fast", "zh": "迅速的" },
+          { "en": "fish", "zh": "鱼" },
+          { "en": "knife", "zh": "小刀" },
+          { "en": "full", "zh": "满的" },
+          { "en": "garden", "zh": "花园" },
+          { "en": "hot", "zh": "热的" },
+          { "en": "ill", "zh": "病的" },
+          { "en": "kitchen", "zh": "厨房" },
+          { "en": "light", "zh": "点燃" },
+          { "en": "milk", "zh": "牛奶" },
+          { "en": "potato", "zh": "土豆" },
+          { "en": "warm", "zh": "温暖的" },
+          { "en": "wash", "zh": "洗" }
+        ]
+      },
+      {
+        "id": "UNIT 11",
+        "title": "UNIT 11 · 美丽的、自行车、城市",
+        "words": [
+          { "en": "beautiful", "zh": "美丽的" },
+          { "en": "bicycle", "zh": "自行车" },
+          { "en": "city", "zh": "城市" },
+          { "en": "east", "zh": "向东" },
+          { "en": "far", "zh": "远地" },
+          { "en": "map", "zh": "地图" },
+          { "en": "open", "zh": "开始营业" },
+          { "en": "road", "zh": "路" },
+          { "en": "shoe", "zh": "鞋子" },
+          { "en": "side", "zh": "一侧" },
+          { "en": "air", "zh": "空气" },
+          { "en": "fly", "zh": "飞" },
+          { "en": "half", "zh": "一半" },
+          { "en": "left", "zh": "向左" },
+          { "en": "little", "zh": "小的" },
+          { "en": "new", "zh": "新的" },
+          { "en": "shop", "zh": "商店" },
+          { "en": "show", "zh": "展示" },
+          { "en": "use", "zh": "用" },
+          { "en": "wait", "zh": "等待" }
+        ]
+      },
+      {
+        "id": "UNIT 12",
+        "title": "UNIT 12 · 问、打破、课桌",
+        "words": [
+          { "en": "ask", "zh": "问" },
+          { "en": "break", "zh": "打破" },
+          { "en": "desk", "zh": "课桌" },
+          { "en": "seat", "zh": "座位" },
+          { "en": "stairs", "zh": "楼梯" },
+          { "en": "stay", "zh": "停留" },
+          { "en": "talk", "zh": "说" },
+          { "en": "understand", "zh": "理解" },
+          { "en": "walk", "zh": "走" },
+          { "en": "year", "zh": "年" },
+          { "en": "act", "zh": "表现" },
+          { "en": "bring", "zh": "带来" },
+          { "en": "glad", "zh": "高兴的" },
+          { "en": "lesson", "zh": "课" },
+          { "en": "listen", "zh": "听" },
+          { "en": "pencil", "zh": "铅笔" },
+          { "en": "question", "zh": "问题" },
+          { "en": "right", "zh": "正确的" },
+          { "en": "teach", "zh": "教" },
+          { "en": "way", "zh": "方法" }
+        ]
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * 2. Web Audio API 音效与 speechSynthesis 发音引擎
+     * ============================================================================
+     */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        } catch (e) {
+          // 忽略音频上下文初始化异常
+        }
+      }
+
+      playTone(freq, endFreq, duration, type = 'sine', volume = 0.2, delay = 0) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        try {
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq !== freq) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+          }
+
+          gain.gain.setValueAtTime(volume, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (e) {
+          // 忽略单次发声异常
+        }
+      }
+
+      playShoot() {
+        this.playTone(520, 180, 0.12, 'triangle', 0.25);
+      }
+
+      playHit() {
+        this.playTone(260, 90, 0.14, 'sawtooth', 0.22);
+        this.playTone(420, 620, 0.09, 'sine', 0.14, 0.03);
+      }
+
+      playZombieDefeat() {
+        this.playTone(300, 110, 0.28, 'sawtooth', 0.18);
+        this.playTone(523.25, 659.25, 0.15, 'triangle', 0.18, 0.08);
+      }
+
+      playWrong() {
+        this.playTone(170, 120, 0.22, 'sawtooth', 0.22);
+      }
+
+      playHouseBreach() {
+        this.playTone(440, 220, 0.25, 'sawtooth', 0.3, 0);
+        this.playTone(390, 180, 0.35, 'sawtooth', 0.3, 0.22);
+      }
+
+      playVictory() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          this.playTone(n, n * 1.02, 0.25, 'triangle', 0.22, idx * 0.12);
+        });
+      }
+
+      playGameOver() {
+        const notes = [392, 349.23, 311.13, 261.63];
+        notes.forEach((n, idx) => {
+          this.playTone(n, n * 0.92, 0.35, 'sawtooth', 0.22, idx * 0.22);
+        });
+      }
+
+      speakEnglish(text) {
+        if (this.muted || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'en-US';
+          utter.rate = 0.92;
+          utter.pitch = 1.05;
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          // 忽略不支持语音合成时的异常
+        }
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    /**
+     * ============================================================================
+     * 3. 游戏全局状态
+     * ============================================================================
+     */
+    let unitsData = JSON.parse(JSON.stringify(BUILTIN_UNITS));
+    let selectedUnitIndex = 0;
+    let selectedMode = 'study'; // 'study' | 'battle' | 'spelling'
+
+    const state = {
+      active: false,
+      mode: 'study',
+      unit: null,
+      score: 0,
+      cameraAngleMode: 0, // 0 = 经典 3D 斜俯视，1 = 低角度英雄视角
+      cameraYawOffset: 0,
+      cameraShake: 0,
+
+      // 学习模式状态
+      studyQueue: [],
+      studyIndex: 0,
+      studyBusy: false,
+
+      // 开战与拼写模式共用防守状态
+      battleDeck: [],
+      nextSpawnIndex: 0,
+      defeatedCount: 0,
+      houseBreaches: 0,
+      maxBreaches: 5,
+      spawnTimer: 0,
+      spawnInterval: 6.2,
+      activeOptions: [],
+      targetZombieId: null,
+
+      // 拼写模式状态
+      spellTypedIndex: 0,
+      spellKeyboardHint: true,
+      wrongKeyHighlight: null
+    };
+
+    /**
+     * ============================================================================
+     * 4. Three.js 3D 植物大战僵尸场景构建
+     * ============================================================================
+     */
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x4fa4e8);
+    scene.fog = new THREE.FogExp2(0x4fa4e8, 0.011);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
+
+    // 晴天光照
+    const hemiLight = new THREE.HemisphereLight(0x9bd6ff, 0x2d6e18, 0.85);
+    hemiLight.position.set(0, 30, 0);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff1d0, 1.3);
+    dirLight.position.set(-10, 26, 16);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 75;
+    const d = 22;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    // 草坪网格常量（5 行 x 9 列）
+    const LANES = 5;
+    const COLS = 9;
+    const TILE_W = 2.1;
+    const TILE_D = 2.3;
+    const LAWN_START_X = -((COLS - 1) * TILE_W) / 2;
+    const LAWN_END_X = ((COLS - 1) * TILE_W) / 2;
+    const HOUSE_DOOR_X = LAWN_START_X - 2.2;
+
+    function getLaneZ(lane) {
+      return (lane - (LANES - 1) / 2) * TILE_D;
+    }
+
+    function getColX(col) {
+      return LAWN_START_X + col * TILE_W;
+    }
+
+    const plants = [];
+    const zombies = [];
+    const peas = [];
+    const particles = [];
+    const clouds = [];
+
+    /**
+     * 构建 3D 后院草坪、房子、围栏、割草机、街道与云朵
+     */
+    function buildEnvironment() {
+      const outerGround = new THREE.Mesh(
+        new THREE.PlaneGeometry(140, 140),
+        new THREE.MeshLambertMaterial({ color: 0x2f7d18 })
+      );
+      outerGround.rotation.x = -Math.PI / 2;
+      outerGround.position.y = -0.08;
+      outerGround.receiveShadow = true;
+      scene.add(outerGround);
+
+      const dirtMat = new THREE.MeshLambertMaterial({ color: 0x6b3e1d });
+      const dirtBorder = new THREE.Mesh(
+        new THREE.BoxGeometry(COLS * TILE_W + 1.1, 0.11, LANES * TILE_D + 1.1),
+        dirtMat
+      );
+      dirtBorder.position.set(0, -0.02, 0);
+      dirtBorder.receiveShadow = true;
+      scene.add(dirtBorder);
+
+      const grassLightMat = new THREE.MeshLambertMaterial({ color: 0x45a320 });
+      const grassDarkMat = new THREE.MeshLambertMaterial({ color: 0x338415 });
+      const tileGeo = new THREE.BoxGeometry(TILE_W, 0.16, TILE_D);
+
+      for (let r = 0; r < LANES; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const isLight = (r + c) % 2 === 0;
+          const tile = new THREE.Mesh(tileGeo, isLight ? grassLightMat : grassDarkMat);
+          tile.position.set(getColX(c), 0, getLaneZ(r));
+          tile.receiveShadow = true;
+          scene.add(tile);
+        }
+      }
+
+      const porchMat = new THREE.MeshLambertMaterial({ color: 0x8c939e });
+      const porch = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.22, LANES * TILE_D + 0.6), porchMat);
+      porch.position.set(LAWN_START_X - 2.15, 0.03, 0);
+      porch.receiveShadow = true;
+      scene.add(porch);
+
+      const streetMat = new THREE.MeshLambertMaterial({ color: 0x343840 });
+      const street = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.12, 34), streetMat);
+      street.position.set(LAWN_END_X + 4.3, -0.01, 0);
+      street.receiveShadow = true;
+      scene.add(street);
+
+      const curbMat = new THREE.MeshLambertMaterial({ color: 0x9aa1ab });
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.24, 34), curbMat);
+      curb.position.set(LAWN_END_X + 1.2, 0.05, 0);
+      curb.receiveShadow = true;
+      scene.add(curb);
+
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      for (let z = -14; z <= 14; z += 3.2) {
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.02, 1.4), lineMat);
+        dash.position.set(LAWN_END_X + 4.5, 0.06, z);
+        scene.add(dash);
+      }
+
+      // 左侧房子
+      const houseGroup = new THREE.Group();
+      houseGroup.position.set(LAWN_START_X - 5.4, 0, 0);
+
+      const wallMat = new THREE.MeshLambertMaterial({ color: 0xe8dcc4 });
+      const mainBody = new THREE.Mesh(new THREE.BoxGeometry(4.6, 4.4, 12.6), wallMat);
+      mainBody.position.set(0, 2.2, 0);
+      mainBody.castShadow = true;
+      mainBody.receiveShadow = true;
+      houseGroup.add(mainBody);
+
+      const brickMat = new THREE.MeshLambertMaterial({ color: 0x8f2d22 });
+      const brickBase = new THREE.Mesh(new THREE.BoxGeometry(4.75, 0.85, 12.75), brickMat);
+      brickBase.position.set(0, 0.42, 0);
+      brickBase.castShadow = true;
+      houseGroup.add(brickBase);
+
+      const roofMat = new THREE.MeshLambertMaterial({ color: 0xa93226 });
+      const roofGeo = new THREE.ConeGeometry(7.6, 2.6, 4);
+      const roof = new THREE.Mesh(roofGeo, roofMat);
+      roof.position.set(0, 5.65, 0);
+      roof.rotation.y = Math.PI / 4;
+      roof.scale.set(0.65, 1, 1.32);
+      roof.castShadow = true;
+      houseGroup.add(roof);
+
+      const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.2, 0.9), brickMat);
+      chimney.position.set(-0.6, 6.2, -3.2);
+      chimney.castShadow = true;
+      houseGroup.add(chimney);
+
+      const doorMat = new THREE.MeshLambertMaterial({ color: 0x6e3b17 });
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.5, 1.45), doorMat);
+      door.position.set(2.32, 1.35, 0);
+      houseGroup.add(door);
+
+      const knob = new THREE.Mesh(
+        new THREE.SphereGeometry(0.1, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.2 })
+      );
+      knob.position.set(2.46, 1.3, 0.48);
+      houseGroup.add(knob);
+
+      const winFrameMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+      const winGlassMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
+      [-3.6, 3.6].forEach((wz) => {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.4, 1.6), winFrameMat);
+        frame.position.set(2.32, 2.5, wz);
+        houseGroup.add(frame);
+
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.1, 1.3), winGlassMat);
+        glass.position.set(2.32, 2.5, wz);
+        houseGroup.add(glass);
+      });
+
+      scene.add(houseGroup);
+
+      // 上下白色木栅栏
+      const fenceMat = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
+      [-LANES * TILE_D / 2 - 0.55, LANES * TILE_D / 2 + 0.55].forEach((fz) => {
+        const rail1 = new THREE.Mesh(new THREE.BoxGeometry(COLS * TILE_W + 2, 0.14, 0.12), fenceMat);
+        rail1.position.set(0, 0.55, fz);
+        rail1.castShadow = true;
+        scene.add(rail1);
+
+        const rail2 = new THREE.Mesh(new THREE.BoxGeometry(COLS * TILE_W + 2, 0.14, 0.12), fenceMat);
+        rail2.position.set(0, 1.15, fz);
+        rail2.castShadow = true;
+        scene.add(rail2);
+
+        for (let px = LAWN_START_X - 0.8; px <= LAWN_END_X + 0.8; px += 0.95) {
+          const picket = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.5, 0.14), fenceMat);
+          picket.position.set(px, 0.75, fz);
+          picket.castShadow = true;
+          scene.add(picket);
+        }
+      });
+
+      // 门前 5 台装饰割草机
+      for (let r = 0; r < LANES; r++) {
+        const mower = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(0.85, 0.42, 0.72),
+          new THREE.MeshLambertMaterial({ color: 0xdc2626 })
+        );
+        body.position.y = 0.34;
+        body.castShadow = true;
+        mower.add(body);
+
+        const engine = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.25, 0.3, 12),
+          new THREE.MeshLambertMaterial({ color: 0xcbd5e1 })
+        );
+        engine.position.set(0.05, 0.62, 0);
+        mower.add(engine);
+
+        const wheelMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+        [[-0.28, -0.38], [0.28, -0.38], [-0.28, 0.38], [0.28, 0.38]].forEach(([wx, wz]) => {
+          const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.1, 12), wheelMat);
+          wheel.rotation.x = Math.PI / 2;
+          wheel.position.set(wx, 0.18, wz);
+          mower.add(wheel);
+        });
+
+        mower.position.set(LAWN_START_X - 1.55, 0.08, getLaneZ(r));
+        scene.add(mower);
+      }
+
+      // 空中云朵
+      const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      for (let i = 0; i < 9; i++) {
+        const cloudGroup = new THREE.Group();
+        const puffs = 3 + (i % 3);
+        for (let p = 0; p < puffs; p++) {
+          const puff = new THREE.Mesh(
+            new THREE.SphereGeometry(1.1 + (p % 2) * 0.45, 12, 12),
+            cloudMat
+          );
+          puff.position.set(p * 1.15, (p % 2) * 0.25, (p % 3 - 1) * 0.4);
+          cloudGroup.add(puff);
+        }
+        cloudGroup.position.set(-22 + i * 6.5, 11 + (i % 3) * 1.8, -18 - (i % 4) * 3);
+        scene.add(cloudGroup);
+        clouds.push({ mesh: cloudGroup, speed: 0.25 + (i % 3) * 0.12 });
+      }
+    }
+
+    /**
+     * 创建 3D 豌豆射手
+     */
+    function createPeashooterMesh(lane, col) {
+      const group = new THREE.Group();
+      const greenBright = new THREE.MeshLambertMaterial({ color: 0x65d41e });
+      const greenStem = new THREE.MeshLambertMaterial({ color: 0x3b8e11 });
+      const darkHole = new THREE.MeshBasicMaterial({ color: 0x102804 });
+      const eyeBlack = new THREE.MeshBasicMaterial({ color: 0x111111 });
+      const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+      for (let i = 0; i < 4; i++) {
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), greenStem);
+        leaf.scale.set(1.4, 0.22, 0.65);
+        leaf.rotation.y = (i * Math.PI) / 2 + 0.3;
+        leaf.position.y = 0.14;
+        leaf.castShadow = true;
+        group.add(leaf);
+      }
+
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.95, 10), greenStem);
+      stem.position.y = 0.55;
+      stem.castShadow = true;
+      group.add(stem);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.18, 0);
+
+      const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.52, 16, 16), greenBright);
+      headSphere.castShadow = true;
+      headGroup.add(headSphere);
+
+      const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.55, 14), greenBright);
+      snout.rotation.z = -Math.PI / 2;
+      snout.position.set(0.46, -0.02, 0);
+      snout.castShadow = true;
+      headGroup.add(snout);
+
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.06, 10, 16), greenBright);
+      rim.rotation.y = Math.PI / 2;
+      rim.position.set(0.73, -0.02, 0);
+      headGroup.add(rim);
+
+      const mouthHole = new THREE.Mesh(new THREE.CircleGeometry(0.23, 14), darkHole);
+      mouthHole.rotation.y = Math.PI / 2;
+      mouthHole.position.set(0.72, -0.02, 0);
+      headGroup.add(mouthHole);
+
+      const backLeaf = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.45, 8), greenStem);
+      backLeaf.rotation.z = Math.PI / 2.6;
+      backLeaf.position.set(-0.55, 0.18, 0);
+      headGroup.add(backLeaf);
+
+      [-0.22, 0.22].forEach((ez) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), eyeBlack);
+        eye.position.set(0.26, 0.2, ez);
+        headGroup.add(eye);
+
+        const glint = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), eyeWhite);
+        glint.position.set(0.34, 0.24, ez + (ez > 0 ? -0.03 : 0.03));
+        headGroup.add(glint);
+      });
+
+      group.add(headGroup);
+      group.position.set(getColX(col), 0.08, getLaneZ(lane));
+      scene.add(group);
+
+      return {
+        type: 'peashooter',
+        lane,
+        col,
+        group,
+        headGroup,
+        phase: Math.random() * Math.PI * 2,
+        recoil: 0
+      };
+    }
+
+    /**
+     * 创建 3D 向日葵
+     */
+    function createSunflowerMesh(lane, col) {
+      const group = new THREE.Group();
+      const greenStem = new THREE.MeshLambertMaterial({ color: 0x3b8e11 });
+      const petalMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+      const faceMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+
+      for (let i = 0; i < 4; i++) {
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), greenStem);
+        leaf.scale.set(1.3, 0.2, 0.6);
+        leaf.rotation.y = (i * Math.PI) / 2;
+        leaf.position.y = 0.14;
+        group.add(leaf);
+      }
+
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.9, 10), greenStem);
+      stem.position.y = 0.52;
+      group.add(stem);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.15, 0);
+
+      const face = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.22, 16), faceMat);
+      face.rotation.z = Math.PI / 2;
+      face.castShadow = true;
+      headGroup.add(face);
+
+      const petalCount = 12;
+      for (let p = 0; p < petalCount; p++) {
+        const angle = (p / petalCount) * Math.PI * 2;
+        const petal = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), petalMat);
+        petal.scale.set(0.35, 1.1, 0.65);
+        petal.position.set(0.02, Math.cos(angle) * 0.5, Math.sin(angle) * 0.5);
+        petal.rotation.x = angle;
+        headGroup.add(petal);
+      }
+
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+      [-0.14, 0.14].forEach((ez) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), eyeMat);
+        eye.position.set(0.12, 0.08, ez);
+        headGroup.add(eye);
+      });
+
+      group.add(headGroup);
+      group.position.set(getColX(col), 0.08, getLaneZ(lane));
+      scene.add(group);
+
+      return {
+        type: 'sunflower',
+        lane,
+        col,
+        group,
+        headGroup,
+        phase: Math.random() * Math.PI * 2
+      };
+    }
+
+    /**
+     * 部署草坪防线：每行 1 向日葵 + 2 豌豆射手
+     */
+    function setupLawnPlants() {
+      plants.forEach((p) => scene.remove(p.group));
+      plants.length = 0;
+
+      for (let r = 0; r < LANES; r++) {
+        plants.push(createSunflowerMesh(r, 0));
+        plants.push(createPeashooterMesh(r, 1));
+        plants.push(createPeashooterMesh(r, 2));
+      }
+    }
+
+    /**
+     * 绘制僵尸背负的中文木牌纹理
+     */
+    function createChineseSignTexture(chineseText, variant = 'normal') {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, 0, c.height);
+      if (variant === 'cone') {
+        grad.addColorStop(0, '#c26d2d');
+        grad.addColorStop(1, '#854212');
+      } else if (variant === 'bucket') {
+        grad.addColorStop(0, '#993b2b');
+        grad.addColorStop(1, '#5c1d13');
+      } else {
+        grad.addColorStop(0, '#a86b32');
+        grad.addColorStop(1, '#6e4016');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      ctx.strokeStyle = 'rgba(40, 18, 4, 0.28)';
+      ctx.lineWidth = 4;
+      for (let y = 28; y < c.height; y += 36) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(170, y - 8, 340, y + 8, c.width, y);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = '#3b1e06';
+      ctx.lineWidth = 18;
+      ctx.strokeRect(9, 9, c.width - 18, c.height - 18);
+
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(22, 22, c.width - 44, c.height - 44);
+
+      ctx.fillStyle = '#fef3c7';
+      [
+        [36, 36],
+        [c.width - 36, 36],
+        [36, c.height - 36],
+        [c.width - 36, c.height - 36]
+      ].forEach(([nx, ny]) => {
+        ctx.beginPath();
+        ctx.arc(nx, ny, 8, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetX = 3;
+      ctx.shadowOffsetY = 4;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const len = chineseText.length;
+      let fontSize = 86;
+      if (len > 12) fontSize = 44;
+      else if (len > 8) fontSize = 56;
+      else if (len > 5) fontSize = 68;
+
+      ctx.font = `900 ${fontSize}px "Noto Sans SC", "Microsoft YaHei", sans-serif`;
+
+      if (len > 10 && chineseText.includes('；')) {
+        const parts = chineseText.split('；');
+        const line1 = parts.slice(0, Math.ceil(parts.length / 2)).join('；');
+        const line2 = parts.slice(Math.ceil(parts.length / 2)).join('；');
+        ctx.fillText(line1, c.width / 2, c.height / 2 - fontSize * 0.62, c.width - 70);
+        ctx.fillText(line2, c.width / 2, c.height / 2 + fontSize * 0.62, c.width - 70);
+      } else {
+        ctx.fillText(chineseText, c.width / 2, c.height / 2, c.width - 66);
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    /**
+     * 生成背着中文释义木牌的 3D 僵尸
+     */
+    let zombieIdCounter = 1;
+    function spawnZombie(wordObj, lane, startX, isStudyTarget = false) {
+      const group = new THREE.Group();
+
+      const variants = ['normal', 'cone', 'bucket'];
+      const variant = isStudyTarget ? 'normal' : variants[(zombieIdCounter - 1) % variants.length];
+
+      const skinMat = new THREE.MeshLambertMaterial({ color: 0x7a9a76 });
+      const coatMat = new THREE.MeshLambertMaterial({ color: 0x4b3832 });
+      const shirtMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+      const tieMat = new THREE.MeshLambertMaterial({ color: 0xb91c1c });
+      const pantsMat = new THREE.MeshLambertMaterial({ color: 0x2c3e50 });
+      const shoeMat = new THREE.MeshLambertMaterial({ color: 0x1e1b18 });
+
+      const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.85, 0.24), pantsMat);
+      leftLeg.position.set(0, 0.45, -0.2);
+      leftLeg.castShadow = true;
+      group.add(leftLeg);
+
+      const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 0.26), shoeMat);
+      leftShoe.position.set(-0.07, 0.08, -0.2);
+      group.add(leftShoe);
+
+      const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.85, 0.24), pantsMat);
+      rightLeg.position.set(0, 0.45, 0.2);
+      rightLeg.castShadow = true;
+      group.add(rightLeg);
+
+      const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 0.26), shoeMat);
+      rightShoe.position.set(-0.07, 0.08, 0.2);
+      group.add(rightShoe);
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.98, 0.76), coatMat);
+      torso.position.set(0, 1.32, 0);
+      torso.rotation.z = 0.08;
+      torso.castShadow = true;
+      group.add(torso);
+
+      const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.65, 0.24), shirtMat);
+      shirt.position.set(-0.26, 1.42, 0);
+      group.add(shirt);
+
+      const tie = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.52, 0.1), tieMat);
+      tie.position.set(-0.27, 1.38, 0);
+      group.add(tie);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.set(-0.06, 2.08, 0);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.58, 0.54), skinMat);
+      head.castShadow = true;
+      headGroup.add(head);
+
+      const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+      const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+      [-0.14, 0.14].forEach((ez, idx) => {
+        const ew = new THREE.Mesh(new THREE.SphereGeometry(0.11 + idx * 0.02, 10, 10), eyeWhiteMat);
+        ew.position.set(-0.26, 0.06, ez);
+        headGroup.add(ew);
+
+        const ep = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), pupilMat);
+        ep.position.set(-0.35, 0.06, ez);
+        headGroup.add(ep);
+      });
+
+      if (variant === 'cone') {
+        const coneMat = new THREE.MeshLambertMaterial({ color: 0xf97316 });
+        const coneBase = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.1, 0.62), coneMat);
+        coneBase.position.y = 0.32;
+        headGroup.add(coneBase);
+
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.65, 14), coneMat);
+        cone.position.y = 0.65;
+        cone.rotation.z = -0.1;
+        cone.castShadow = true;
+        headGroup.add(cone);
+      } else if (variant === 'bucket') {
+        const bucketMat = new THREE.MeshStandardMaterial({
+          color: 0x94a3b8,
+          metalness: 0.65,
+          roughness: 0.35
+        });
+        const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.27, 0.52, 16), bucketMat);
+        bucket.position.y = 0.45;
+        bucket.rotation.z = -0.14;
+        bucket.castShadow = true;
+        headGroup.add(bucket);
+      }
+
+      group.add(headGroup);
+
+      const armGeo = new THREE.BoxGeometry(0.75, 0.2, 0.2);
+      const leftArm = new THREE.Mesh(armGeo, coatMat);
+      leftArm.position.set(-0.35, 1.56, -0.46);
+      leftArm.rotation.z = -0.18;
+      leftArm.castShadow = true;
+      group.add(leftArm);
+
+      const rightArm = new THREE.Mesh(armGeo, coatMat);
+      rightArm.position.set(-0.35, 1.52, 0.46);
+      rightArm.rotation.z = -0.12;
+      rightArm.castShadow = true;
+      group.add(rightArm);
+
+      // 背部中文木牌
+      const backpackGroup = new THREE.Group();
+      backpackGroup.position.set(0.28, 1.85, 0);
+
+      const strapMat = new THREE.MeshLambertMaterial({ color: 0x3b1e06 });
+      [-0.24, 0.24].forEach((sz) => {
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.1, 0.08), strapMat);
+        strap.position.set(-0.24, -0.35, sz);
+        backpackGroup.add(strap);
+      });
+
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.15, 0.14), strapMat);
+      post.position.set(0.06, 0.05, 0);
+      backpackGroup.add(post);
+
+      const signTex = createChineseSignTexture(wordObj.zh, variant);
+      const signBoardMat = new THREE.MeshLambertMaterial({ map: signTex });
+      const signWoodEdgeMat = new THREE.MeshLambertMaterial({ color: 0x4a2508 });
+
+      const boardMaterials = [
+        signWoodEdgeMat,
+        signWoodEdgeMat,
+        signWoodEdgeMat,
+        signWoodEdgeMat,
+        signBoardMat,
+        signBoardMat
+      ];
+
+      const boardMesh = new THREE.Mesh(new THREE.BoxGeometry(2.65, 1.32, 0.16), boardMaterials);
+      boardMesh.position.set(0.18, 0.62, 0);
+      boardMesh.rotation.y = 0.26;
+      boardMesh.rotation.x = -0.22;
+      boardMesh.castShadow = true;
+      backpackGroup.add(boardMesh);
+
+      group.add(backpackGroup);
+
+      // 脚下金色锁定光环
+      const targetRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.68, 0.92, 28),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+      );
+      targetRing.rotation.x = -Math.PI / 2;
+      targetRing.position.set(0, 0.04, 0);
+      targetRing.visible = false;
+      group.add(targetRing);
+
+      group.position.set(startX, 0.08, getLaneZ(lane));
+      scene.add(group);
+
+      const zEntity = {
+        id: zombieIdCounter++,
+        word: wordObj,
+        lane,
+        group,
+        leftLeg,
+        rightLeg,
+        headGroup,
+        backpackGroup,
+        boardMesh,
+        targetRing,
+        phase: Math.random() * Math.PI * 2,
+        speed: isStudyTarget ? 0 : 0.62 + Math.min(0.28, state.defeatedCount * 0.015),
+        hp: 1,
+        dying: false,
+        deathTimer: 0,
+        hitFlash: 0,
+        isStudyTarget
+      };
+
+      zombies.push(zEntity);
+      return zEntity;
+    }
+
+    /**
+     * 发射 3D 豌豆炮弹
+     */
+    function firePeaAtZombie(zombie) {
+      const lanePeashooters = plants.filter((p) => p.type === 'peashooter' && p.lane === zombie.lane);
+      const shooter = lanePeashooters[lanePeashooters.length - 1] || plants.find((p) => p.type === 'peashooter');
+
+      let startX = LAWN_START_X + TILE_W * 2 + 0.7;
+      let startZ = getLaneZ(zombie.lane);
+      if (shooter) {
+        shooter.recoil = 1.0;
+        startX = shooter.group.position.x + 0.75;
+        startZ = shooter.group.position.z;
+      }
+
+      const peaGeo = new THREE.SphereGeometry(0.24, 14, 14);
+      const peaMat = new THREE.MeshStandardMaterial({
+        color: 0x84cc16,
+        emissive: 0x4d7c0f,
+        emissiveIntensity: 0.45,
+        roughness: 0.25
+      });
+      const mesh = new THREE.Mesh(peaGeo, peaMat);
+      mesh.position.set(startX, 1.24, startZ);
+      mesh.castShadow = true;
+      scene.add(mesh);
+
+      sound.playShoot();
+
+      peas.push({
+        mesh,
+        targetZombie: zombie,
+        speed: 19.5
+      });
+    }
+
+    /**
+     * 命中飞溅粒子
+     */
+    function spawnHitParticles(pos, colorHex = 0x84cc16, count = 12) {
+      const geo = new THREE.SphereGeometry(0.11, 6, 6);
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.copy(pos);
+        scene.add(m);
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.8 + Math.random() * 3.5;
+        particles.push({
+          mesh: m,
+          vx: Math.cos(angle) * speed,
+          vy: 2.2 + Math.random() * 3.5,
+          vz: Math.sin(angle) * speed,
+          life: 0.55 + Math.random() * 0.25
+        });
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 5. HUD 与通用工具函数
+     * ============================================================================
+     */
+    function showFloatingToast(text, colorClass = 'text-yellow-300', xPercent = 50, yPercent = 42) {
+      const container = document.getElementById('floating-feedback');
+      const el = document.createElement('div');
+      el.className = `floating-toast fixed font-black text-xl sm:text-3xl drop-shadow-[0_3px_4px_rgba(0,0,0,0.9)] ${colorClass}`;
+      el.style.left = `${xPercent}%`;
+      el.style.top = `${yPercent}%`;
+      el.textContent = text;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 1200);
+    }
+
+    function updateTopHUD() {
+      document.getElementById('hud-unit-badge').textContent = state.unit.id;
+      const modeNames = {
+        study: '📖 学习模式',
+        battle: '⚔️ 开战模式',
+        spelling: '⌨️ 拼写模式'
+      };
+      document.getElementById('hud-mode-badge').textContent = modeNames[state.mode] || '⚔️ 开战模式';
+      document.getElementById('hud-score').textContent = state.score;
+
+      const total = state.unit.words.length;
+      const done = state.mode === 'study' ? state.studyIndex : state.defeatedCount;
+      const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+      document.getElementById('hud-progress-bar').style.width = `${pct}%`;
+      document.getElementById('hud-progress-text').textContent = `${done}/${total}`;
+
+      const houseBox = document.getElementById('hud-house-box');
+      if (state.mode === 'battle' || state.mode === 'spelling') {
+        houseBox.classList.remove('hidden');
+        const heartsEl = document.getElementById('hud-house-hearts');
+        heartsEl.innerHTML = '';
+        for (let i = 0; i < state.maxBreaches; i++) {
+          const breached = i < state.houseBreaches;
+          const span = document.createElement('span');
+          span.textContent = breached ? '💀' : '🏡';
+          span.className = breached ? 'opacity-60 text-xs sm:text-sm' : 'text-xs sm:text-sm';
+          heartsEl.appendChild(span);
+        }
+        document.getElementById('hud-breach-text').textContent = `${state.houseBreaches}/${state.maxBreaches}`;
+      } else {
+        houseBox.classList.add('hidden');
+      }
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function clearAllDynamicEntities() {
+      zombies.forEach((z) => scene.remove(z.group));
+      zombies.length = 0;
+      peas.forEach((p) => scene.remove(p.mesh));
+      peas.length = 0;
+      particles.forEach((pt) => scene.remove(pt.mesh));
+      particles.length = 0;
+    }
+
+    /**
+     * ============================================================================
+     * 6. 学习模式逻辑
+     * ============================================================================
+     */
+    function startStudyMode() {
+      clearAllDynamicEntities();
+      setupLawnPlants();
+
+      state.active = true;
+      state.mode = 'study';
+      state.score = 0;
+      state.studyQueue = [...state.unit.words];
+      state.studyIndex = 0;
+      state.studyBusy = false;
+
+      document.getElementById('menu-modal').classList.add('hidden');
+      document.getElementById('end-modal').classList.add('hidden');
+      document.getElementById('top-hud').classList.remove('hidden');
+      document.getElementById('battle-hud').classList.add('hidden');
+      document.getElementById('spelling-hud').classList.add('hidden');
+      document.getElementById('study-hud').classList.remove('hidden');
+
+      updateTopHUD();
+      loadCurrentStudyWord();
+    }
+
+    function loadCurrentStudyWord() {
+      if (state.studyIndex >= state.studyQueue.length) {
+        finishStudyUnit();
+        return;
+      }
+
+      state.studyBusy = false;
+      const current = state.studyQueue[state.studyIndex];
+      const total = state.studyQueue.length;
+
+      document.getElementById('study-counter').textContent = `${state.studyIndex + 1} / ${total}`;
+      document.getElementById('study-english').textContent = current.en;
+      document.getElementById('study-chinese').textContent = current.zh;
+
+      zombies.forEach((z) => scene.remove(z.group));
+      zombies.length = 0;
+      spawnZombie(current, 2, LAWN_START_X + TILE_W * 5.2, true);
+
+      sound.speakEnglish(current.en);
+
+      const allPool = unitsData.flatMap((u) => u.words);
+      const distractors = shuffleArray(
+        allPool.filter((w) => w.zh !== current.zh && w.en !== current.en)
+      ).slice(0, 3);
+      const choices = shuffleArray([current, ...distractors]);
+
+      const grid = document.getElementById('study-choices');
+      grid.innerHTML = '';
+
+      choices.forEach((opt) => {
+        const btn = document.createElement('button');
+        btn.className = 'pvz-seed-packet px-3 py-2.5 text-amber-950 font-bold text-sm sm:text-base text-center cursor-pointer';
+        btn.textContent = opt.zh;
+        btn.onclick = () => handleStudyChoice(opt, current, btn);
+        grid.appendChild(btn);
+      });
+
+      updateTopHUD();
+    }
+
+    function handleStudyChoice(chosen, current, btnEl) {
+      if (state.studyBusy) return;
+
+      if (chosen.en === current.en) {
+        state.studyBusy = true;
+        btnEl.classList.add('ring-4', 'ring-lime-500', 'bg-lime-100');
+        state.score += 100;
+        showFloatingToast(`✅ ${current.en} = ${current.zh}`, 'text-lime-300', 50, 34);
+
+        const targetZ = zombies[0];
+        if (targetZ) {
+          firePeaAtZombie(targetZ);
+        }
+
+        setTimeout(() => {
+          state.studyIndex++;
+          loadCurrentStudyWord();
+        }, 850);
+      } else {
+        sound.playWrong();
+        btnEl.classList.add('animate-shake', 'ring-2', 'ring-red-500');
+        showFloatingToast('❌ 再看一看上面的中文释义哦！', 'text-red-300', 50, 36);
+        setTimeout(() => btnEl.classList.remove('animate-shake'), 400);
+      }
+    }
+
+    function finishStudyUnit() {
+      state.active = false;
+      sound.playVictory();
+      document.getElementById('study-hud').classList.add('hidden');
+
+      document.getElementById('end-icon').textContent = '🎓';
+      document.getElementById('end-title').textContent = `${state.unit.id} 学习完成！`;
+      document.getElementById('end-subtitle').textContent = `太棒了！你已经学完了 ${state.unit.id} 的全部 ${state.unit.words.length} 个单词！现在可以点击“再来一次”巩固，或切换至“开战模式”实战检验！`;
+      document.getElementById('end-stat-unit').textContent = state.unit.id;
+      document.getElementById('end-stat-score').textContent = state.score;
+      document.getElementById('end-stat-breach').textContent = '学习训练';
+      document.getElementById('btn-play-again').textContent = '🔄 再来一次';
+      document.getElementById('btn-switch-mode').textContent = '⚔️ 进入开战模式';
+
+      document.getElementById('end-modal').classList.remove('hidden');
+    }
+
+    /**
+     * ============================================================================
+     * 7. 开战模式逻辑（进屋 5 次失败，支持数字键 1-4）
+     * ============================================================================
+     */
+    function startBattleMode() {
+      clearAllDynamicEntities();
+      setupLawnPlants();
+
+      state.active = true;
+      state.mode = 'battle';
+      state.score = 0;
+      state.battleDeck = shuffleArray([...state.unit.words]);
+      state.nextSpawnIndex = 0;
+      state.defeatedCount = 0;
+      state.houseBreaches = 0;
+      state.spawnTimer = 0.8;
+      state.spawnInterval = 6.0;
+      state.targetZombieId = null;
+
+      document.getElementById('menu-modal').classList.add('hidden');
+      document.getElementById('end-modal').classList.add('hidden');
+      document.getElementById('top-hud').classList.remove('hidden');
+      document.getElementById('study-hud').classList.add('hidden');
+      document.getElementById('spelling-hud').classList.add('hidden');
+      document.getElementById('battle-hud').classList.remove('hidden');
+
+      spawnNextBattleZombie();
+      updateTopHUD();
+    }
+
+    function spawnNextBattleZombie() {
+      if (state.nextSpawnIndex >= state.battleDeck.length) return;
+      const wordObj = state.battleDeck[state.nextSpawnIndex++];
+
+      const occupiedLanes = zombies.filter((z) => !z.dying && z.group.position.x > LAWN_END_X - 2.5).map((z) => z.lane);
+      const candidateLanes = [0, 1, 2, 3, 4].filter((l) => !occupiedLanes.includes(l));
+      const lane = candidateLanes.length > 0
+        ? candidateLanes[Math.floor(Math.random() * candidateLanes.length)]
+        : Math.floor(Math.random() * LANES);
+
+      spawnZombie(wordObj, lane, LAWN_END_X + 2.4, false);
+      refreshBattleOptions();
+    }
+
+    function getFrontmostZombie() {
+      const alive = zombies.filter((z) => !z.dying);
+      if (alive.length === 0) return null;
+      alive.sort((a, b) => a.group.position.x - b.group.position.x);
+      return alive[0];
+    }
+
+    function getLockedBattleZombie() {
+      const alive = zombies.filter((z) => !z.dying);
+      if (alive.length === 0) {
+        state.targetZombieId = null;
+        return null;
+      }
+      let locked = alive.find((z) => z.id === state.targetZombieId);
+      if (!locked) {
+        alive.sort((a, b) => a.group.position.x - b.group.position.x);
+        locked = alive[0];
+        state.targetZombieId = locked.id;
+      }
+      return locked;
+    }
+
+    function updateClosestZombieLock() {
+      const lockedZombie = getLockedBattleZombie();
+      const closestLabel = document.getElementById('battle-closest-zh');
+
+      if (state.mode === 'battle') {
+        zombies.forEach((z) => {
+          if (z.targetRing) {
+            z.targetRing.visible = Boolean(lockedZombie && z.id === lockedZombie.id && !z.dying);
+          }
+        });
+        if (closestLabel) {
+          closestLabel.textContent = lockedZombie ? lockedZombie.word.zh : '侦察中...';
+        }
+      }
+    }
+
+    function refreshBattleOptions() {
+      const grid = document.getElementById('battle-options-grid');
+      const lockedZombie = getLockedBattleZombie();
+      updateClosestZombieLock();
+
+      if (!lockedZombie) {
+        grid.innerHTML = '<div class="col-span-full text-center text-amber-200 font-bold py-3">🌱 正在侦察下一波僵尸...</div>';
+        state.activeOptions = [];
+        return;
+      }
+
+      const chosenList = [lockedZombie.word];
+
+      const pool = shuffleArray([...state.unit.words, ...unitsData.flatMap((u) => u.words)]);
+      for (const candidate of pool) {
+        if (chosenList.length >= 4) break;
+        if (!chosenList.some((w) => w.en === candidate.en)) {
+          chosenList.push(candidate);
+        }
+      }
+
+      state.activeOptions = shuffleArray(chosenList);
+      grid.innerHTML = '';
+
+      state.activeOptions.forEach((wordObj, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'pvz-seed-packet p-2.5 sm:p-3 flex flex-col items-center justify-center text-center cursor-pointer relative';
+        btn.innerHTML = `
+          <span class="absolute top-1 left-1.5 text-[10px] font-black bg-amber-900/85 text-amber-200 px-1.5 rounded">${idx + 1}</span>
+          <span class="text-xs sm:text-sm mb-0.5">🌿</span>
+          <span class="font-extrabold text-amber-950 text-sm sm:text-base leading-tight break-words">${wordObj.en}</span>
+        `;
+        btn.onclick = () => handleBattleOptionSelect(wordObj, btn);
+        grid.appendChild(btn);
+      });
+    }
+
+    function handleBattleOptionSelect(wordObj, btnEl) {
+      if (!state.active || state.mode !== 'battle') return;
+
+      const lockedZombie = getLockedBattleZombie();
+      if (!lockedZombie) return;
+
+      if (wordObj.en !== lockedZombie.word.en) {
+        sound.playWrong();
+        state.score = Math.max(0, state.score - 25);
+        updateTopHUD();
+        if (btnEl) {
+          btnEl.classList.add('animate-shake', 'ring-2', 'ring-red-600');
+          setTimeout(() => btnEl.classList.remove('animate-shake', 'ring-2', 'ring-red-600'), 400);
+        }
+        showFloatingToast(`🔒 请先完成当前锁定单词：${lockedZombie.word.zh}！`, 'text-red-300', 50, 40);
+        return;
+      }
+
+      lockedZombie.dying = true;
+      state.targetZombieId = null;
+      lockedZombie.deathTimer = 0;
+      sound.speakEnglish(wordObj.en);
+      firePeaAtZombie(lockedZombie);
+
+      state.score += 150;
+      state.defeatedCount++;
+      showFloatingToast(`💥 ${wordObj.en} (${wordObj.zh})`, 'text-lime-300', 50, 38);
+
+      updateTopHUD();
+      refreshBattleOptions();
+
+      if (zombies.filter((z) => !z.dying).length === 0 && state.nextSpawnIndex < state.battleDeck.length) {
+        state.spawnTimer = 0.6;
+      }
+    }
+
+    function handleZombieReachedHouse(zombie) {
+      scene.remove(zombie.group);
+      if (state.targetZombieId === zombie.id) {
+        state.targetZombieId = null;
+        state.spellTypedIndex = 0;
+      }
+      state.houseBreaches++;
+      state.cameraShake = 0.55;
+      sound.playHouseBreach();
+
+      const overlay = document.getElementById('damage-overlay');
+      overlay.classList.remove('damage-flash');
+      void overlay.offsetWidth;
+      overlay.classList.add('damage-flash');
+
+      showFloatingToast(
+        `🚨 僵尸进屋了！(${state.houseBreaches}/${state.maxBreaches}) 【${zombie.word.zh} = ${zombie.word.en}】`,
+        'text-red-400',
+        50,
+        32
+      );
+
+      updateTopHUD();
+      if (state.mode === 'battle') {
+        refreshBattleOptions();
+      } else if (state.mode === 'spelling') {
+        syncSpellingTarget(true);
+      }
+
+      if (state.houseBreaches >= state.maxBreaches) {
+        triggerBattleGameOver();
+      } else if (
+        zombies.filter((z) => !z.dying).length === 0 &&
+        state.nextSpawnIndex < state.battleDeck.length
+      ) {
+        state.spawnTimer = 0.5;
+      }
+    }
+
+    function triggerBattleVictory() {
+      state.active = false;
+      sound.playVictory();
+      document.getElementById('battle-hud').classList.add('hidden');
+      document.getElementById('spelling-hud').classList.add('hidden');
+
+      const isSpelling = state.mode === 'spelling';
+      document.getElementById('end-icon').textContent = '🏆';
+      document.getElementById('end-title').textContent = isSpelling ? '拼写防线大捷！' : '草坪保卫战胜利！';
+      document.getElementById('end-subtitle').textContent = `恭喜！你成功击退了 ${state.unit.id} 的所有僵尸，完美守住了戴夫的房子！`;
+      document.getElementById('end-stat-unit').textContent = state.unit.id;
+      document.getElementById('end-stat-score').textContent = state.score;
+      document.getElementById('end-stat-breach').textContent = `${state.houseBreaches} / ${state.maxBreaches}`;
+      document.getElementById('btn-play-again').textContent = '🔄 再来一次';
+      document.getElementById('btn-switch-mode').textContent = '📖 切换学习模式';
+
+      document.getElementById('end-modal').classList.remove('hidden');
+    }
+
+    function triggerBattleGameOver() {
+      state.active = false;
+      sound.playGameOver();
+      document.getElementById('battle-hud').classList.add('hidden');
+      document.getElementById('spelling-hud').classList.add('hidden');
+
+      document.getElementById('end-icon').textContent = '🧠';
+      document.getElementById('end-title').textContent = '僵尸吃掉了你的脑子！';
+      document.getElementById('end-subtitle').textContent = `僵尸已经冲进房子 ${state.maxBreaches} 次啦！别灰心，再去“学习模式”熟悉一下单词，或者直接“再来一次”！`;
+      document.getElementById('end-stat-unit').textContent = state.unit.id;
+      document.getElementById('end-stat-score').textContent = state.score;
+      document.getElementById('end-stat-breach').textContent = `${state.houseBreaches} / ${state.maxBreaches}`;
+      document.getElementById('btn-play-again').textContent = '🔄 再来一次';
+      document.getElementById('btn-switch-mode').textContent = '📖 先去学习模式';
+
+      document.getElementById('end-modal').classList.remove('hidden');
+    }
+
+    /**
+     * ============================================================================
+     * 7B. 拼写模式逻辑（虚拟键盘高亮提示 + 点击选僵尸）
+     * ============================================================================
+     */
+    const KEYBOARD_ROWS = [
+      ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+      ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+      ['Z', 'X', 'C', 'V', 'B', 'N', 'M']
+    ];
+
+    function startSpellingMode() {
+      clearAllDynamicEntities();
+      setupLawnPlants();
+
+      state.active = true;
+      state.mode = 'spelling';
+      state.score = 0;
+      state.battleDeck = shuffleArray([...state.unit.words]);
+      state.nextSpawnIndex = 0;
+      state.defeatedCount = 0;
+      state.houseBreaches = 0;
+      state.spawnTimer = 1.0;
+      state.spawnInterval = 8.2;
+      state.targetZombieId = null;
+      state.spellTypedIndex = 0;
+      state.wrongKeyHighlight = null;
+
+      document.getElementById('menu-modal').classList.add('hidden');
+      document.getElementById('end-modal').classList.add('hidden');
+      document.getElementById('top-hud').classList.remove('hidden');
+      document.getElementById('study-hud').classList.add('hidden');
+      document.getElementById('battle-hud').classList.add('hidden');
+      document.getElementById('spelling-hud').classList.remove('hidden');
+
+      spawnNextSpellingZombie();
+      updateTopHUD();
+    }
+
+    function spawnNextSpellingZombie() {
+      if (state.nextSpawnIndex >= state.battleDeck.length) return;
+      const wordObj = state.battleDeck[state.nextSpawnIndex++];
+
+      const occupiedLanes = zombies.filter((z) => !z.dying && z.group.position.x > LAWN_END_X - 2.5).map((z) => z.lane);
+      const candidateLanes = [0, 1, 2, 3, 4].filter((l) => !occupiedLanes.includes(l));
+      const lane = candidateLanes.length > 0
+        ? candidateLanes[Math.floor(Math.random() * candidateLanes.length)]
+        : Math.floor(Math.random() * LANES);
+
+      const z = spawnZombie(wordObj, lane, LAWN_END_X + 2.4, false);
+      z.speed *= 0.82;
+      syncSpellingTarget(false);
+    }
+
+    function getActiveSpellingZombie() {
+      const alive = zombies.filter((z) => !z.dying);
+      if (alive.length === 0) return null;
+      let target = alive.find((z) => z.id === state.targetZombieId);
+      if (!target) {
+        alive.sort((a, b) => a.group.position.x - b.group.position.x);
+        target = alive[0];
+        state.targetZombieId = target.id;
+        state.spellTypedIndex = 0;
+      }
+      return target;
+    }
+
+    function syncSpellingTarget(forceReset = false) {
+      const prevId = state.targetZombieId;
+      if (forceReset) state.targetZombieId = null;
+      const target = getActiveSpellingZombie();
+      if (target && target.id !== prevId) {
+        state.spellTypedIndex = 0;
+      }
+
+      zombies.forEach((z) => {
+        if (z.targetRing) {
+          z.targetRing.visible = Boolean(target && z.id === target.id && !z.dying);
+        }
+      });
+
+      renderSpellingHUD();
+    }
+
+    function renderSpellingHUD() {
+      const target = getActiveSpellingZombie();
+      const zhEl = document.getElementById('spell-target-zh');
+      const slotsEl = document.getElementById('spell-slots-container');
+
+      if (!target) {
+        zhEl.textContent = '🌱 正在侦察下一只僵尸...';
+        slotsEl.innerHTML = '<span class="text-amber-300 text-sm font-bold">准备迎接下一波单词僵尸！</span>';
+        renderVirtualKeyboard(null);
+        return;
+      }
+
+      const rawWord = target.word.en;
+      while (
+        state.spellTypedIndex < rawWord.length &&
+        !(/[a-zA-Z ]/.test(rawWord[state.spellTypedIndex]))
+      ) {
+        state.spellTypedIndex++;
+      }
+
+      zhEl.textContent = target.word.zh;
+
+      slotsEl.innerHTML = '';
+      for (let i = 0; i < rawWord.length; i++) {
+        const ch = rawWord[i];
+        const isSpace = ch === ' ';
+        const isPunct = !(/[a-zA-Z ]/.test(ch));
+        const isTyped = i < state.spellTypedIndex || isPunct;
+        const isCurrent = i === state.spellTypedIndex;
+
+        if (isSpace) {
+          const spaceSlot = document.createElement('div');
+          spaceSlot.className = `px-2.5 h-8 sm:h-10 rounded-lg border-2 flex items-center justify-center text-xs font-extrabold ${
+            isTyped
+              ? 'bg-emerald-700/80 border-emerald-400 text-emerald-100'
+              : isCurrent
+              ? 'bg-yellow-400/25 border-yellow-300 text-yellow-200 animate-pulse'
+              : 'bg-amber-900/50 border-amber-700/60 text-amber-400/60'
+          }`;
+          spaceSlot.textContent = isTyped ? '␣' : '空格';
+          slotsEl.appendChild(spaceSlot);
+        } else {
+          const box = document.createElement('div');
+          box.className = `w-7 h-9 sm:w-9 sm:h-11 rounded-lg border-2 flex items-center justify-center text-lg sm:text-2xl font-black transition-all ${
+            isTyped
+              ? 'bg-lime-500/25 border-lime-400 text-yellow-300 shadow-inner'
+              : isCurrent
+              ? 'bg-yellow-300/20 border-yellow-400 text-yellow-200 scale-105'
+              : 'bg-amber-900/50 border-amber-700/70 text-transparent'
+          }`;
+          box.textContent = isTyped ? ch : '_';
+          slotsEl.appendChild(box);
+        }
+      }
+
+      const nextChar =
+        state.spellTypedIndex < rawWord.length
+          ? rawWord[state.spellTypedIndex].toUpperCase()
+          : null;
+      renderVirtualKeyboard(nextChar);
+    }
+
+    function renderVirtualKeyboard(nextExpectedChar) {
+      const kbdEl = document.getElementById('spell-keyboard');
+      kbdEl.innerHTML = '';
+
+      KEYBOARD_ROWS.forEach((rowChars, rIdx) => {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'flex justify-center gap-1 sm:gap-1.5';
+
+        rowChars.forEach((letter) => {
+          const isHint = state.spellKeyboardHint && nextExpectedChar === letter;
+          const isWrong = state.wrongKeyHighlight === letter;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `kbd-key flex-1 max-w-[44px] sm:max-w-[52px] h-9 sm:h-11 text-sm sm:text-lg flex items-center justify-center cursor-pointer ${
+            isHint ? 'kbd-key-hint' : ''
+          } ${isWrong ? 'kbd-key-wrong' : ''}`;
+          btn.textContent = letter;
+          btn.onclick = () => handleSpellingCharInput(letter);
+          rowDiv.appendChild(btn);
+        });
+
+        if (rIdx === 2) {
+          const bkBtn = document.createElement('button');
+          bkBtn.type = 'button';
+          bkBtn.className = 'kbd-key px-2.5 sm:px-3.5 h-9 sm:h-11 text-xs sm:text-sm flex items-center justify-center cursor-pointer text-red-900';
+          bkBtn.textContent = '⌫ 退格';
+          bkBtn.onclick = () => handleSpellingBackspace();
+          rowDiv.appendChild(bkBtn);
+        }
+
+        kbdEl.appendChild(rowDiv);
+      });
+
+      const bottomRow = document.createElement('div');
+      bottomRow.className = 'flex justify-center gap-2 mt-0.5';
+
+      const isSpaceHint = state.spellKeyboardHint && nextExpectedChar === ' ';
+      const isSpaceWrong = state.wrongKeyHighlight === ' ';
+      const spaceBtn = document.createElement('button');
+      spaceBtn.type = 'button';
+      spaceBtn.className = `kbd-key w-48 sm:w-64 h-8 sm:h-10 text-xs sm:text-sm flex items-center justify-center cursor-pointer ${
+        isSpaceHint ? 'kbd-key-hint' : ''
+      } ${isSpaceWrong ? 'kbd-key-wrong' : ''}`;
+      spaceBtn.textContent = isSpaceHint ? '␣ SPACE (提示：请按空格)' : '␣ SPACE 空格';
+      spaceBtn.onclick = () => handleSpellingCharInput(' ');
+      bottomRow.appendChild(spaceBtn);
+
+      kbdEl.appendChild(bottomRow);
+    }
+
+    function handleSpellingCharInput(inputChar) {
+      if (!state.active || state.mode !== 'spelling') return;
+      const target = getActiveSpellingZombie();
+      if (!target) return;
+
+      const rawWord = target.word.en;
+      if (state.spellTypedIndex >= rawWord.length) return;
+
+      const expected = rawWord[state.spellTypedIndex];
+      if (inputChar.toLowerCase() === expected.toLowerCase()) {
+        state.wrongKeyHighlight = null;
+        state.spellTypedIndex++;
+        sound.playTone(540 + state.spellTypedIndex * 28, 620 + state.spellTypedIndex * 28, 0.08, 'sine', 0.16);
+
+        while (
+          state.spellTypedIndex < rawWord.length &&
+          !(/[a-zA-Z ]/.test(rawWord[state.spellTypedIndex]))
+        ) {
+          state.spellTypedIndex++;
+        }
+
+        if (state.spellTypedIndex >= rawWord.length) {
+          target.dying = true;
+          target.deathTimer = 0;
+          sound.speakEnglish(rawWord);
+          firePeaAtZombie(target);
+
+          state.score += 200;
+          state.defeatedCount++;
+          showFloatingToast(`🎯 拼写正确！${rawWord} = ${target.word.zh}`, 'text-lime-300', 50, 36);
+
+          state.targetZombieId = null;
+          state.spellTypedIndex = 0;
+          updateTopHUD();
+          syncSpellingTarget(true);
+
+          if (zombies.filter((z) => !z.dying).length === 0 && state.nextSpawnIndex < state.battleDeck.length) {
+            state.spawnTimer = 0.6;
+          }
+        } else {
+          renderSpellingHUD();
+        }
+      } else {
+        sound.playWrong();
+        state.wrongKeyHighlight = inputChar.toUpperCase();
+        renderSpellingHUD();
+        setTimeout(() => {
+          state.wrongKeyHighlight = null;
+          if (state.active && state.mode === 'spelling') renderSpellingHUD();
+        }, 260);
+      }
+    }
+
+    function handleSpellingBackspace() {
+      if (!state.active || state.mode !== 'spelling') return;
+      const target = getActiveSpellingZombie();
+      if (!target || state.spellTypedIndex <= 0) return;
+
+      const rawWord = target.word.en;
+      state.spellTypedIndex--;
+      while (
+        state.spellTypedIndex > 0 &&
+        !(/[a-zA-Z ]/.test(rawWord[state.spellTypedIndex]))
+      ) {
+        state.spellTypedIndex--;
+      }
+      renderSpellingHUD();
+    }
+
+    function revealOneSpellingLetter() {
+      if (!state.active || state.mode !== 'spelling') return;
+      const target = getActiveSpellingZombie();
+      if (!target) return;
+      const rawWord = target.word.en;
+      if (state.spellTypedIndex < rawWord.length) {
+        state.score = Math.max(0, state.score - 20);
+        updateTopHUD();
+        handleSpellingCharInput(rawWord[state.spellTypedIndex]);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 8. 选关菜单与搜索预览
+     * ============================================================================
+     */
+    function renderUnitSelector() {
+      const grid = document.getElementById('unit-grid');
+      const searchEl = document.getElementById('unit-search-input');
+      const keyword = searchEl ? searchEl.value.trim().toLowerCase() : '';
+      grid.innerHTML = '';
+
+      unitsData.forEach((unit, idx) => {
+        if (keyword) {
+          const matchUnit = unit.id.toLowerCase().includes(keyword) || unit.title.toLowerCase().includes(keyword);
+          const matchWord = unit.words.some((w) => w.en.toLowerCase().includes(keyword) || w.zh.includes(keyword));
+          if (!matchUnit && !matchWord) return;
+        }
+        const isSelected = idx === selectedUnitIndex;
+        const btn = document.createElement('button');
+        btn.className = `pvz-seed-packet p-2.5 text-left cursor-pointer flex flex-col justify-between ${
+          isSelected ? 'ring-4 ring-yellow-300 scale-[1.02]' : 'opacity-85 hover:opacity-100'
+        }`;
+        btn.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="font-black text-amber-950 text-sm sm:text-base">${unit.id}</span>
+            <span class="text-xs font-bold bg-amber-900/80 text-amber-100 px-2 py-0.5 rounded-full">${unit.words.length}词</span>
+          </div>
+          <div class="text-[11px] sm:text-xs font-bold text-amber-900/85 mt-1 truncate">
+            ${unit.title.replace(`${unit.id} · `, '')}
+          </div>
+        `;
+        btn.onclick = () => {
+          selectedUnitIndex = idx;
+          renderUnitSelector();
+          renderWordPreview();
+        };
+        grid.appendChild(btn);
+      });
+
+      if (grid.children.length === 0) {
+        grid.innerHTML = '<div class="col-span-full text-center text-amber-200/80 text-xs py-4">未找到匹配的单元或单词</div>';
+      }
+
+      const currentUnit = unitsData[selectedUnitIndex];
+      document.getElementById('selected-unit-summary').textContent = `当前已选: ${currentUnit.id} (${currentUnit.words.length}词)`;
+      const startActionLabel =
+        selectedMode === 'study'
+          ? `开始学习 ${currentUnit.id}`
+          : selectedMode === 'spelling'
+          ? `开始拼写 ${currentUnit.id}`
+          : `开战防守 ${currentUnit.id}`;
+      document.getElementById('btn-start-text').textContent = startActionLabel;
+    }
+
+    function renderWordPreview() {
+      const unit = unitsData[selectedUnitIndex];
+      document.getElementById('preview-unit-title').textContent = `${unit.title} · 共 ${unit.words.length} 个单词`;
+
+      const container = document.getElementById('preview-word-chips');
+      container.innerHTML = '';
+
+      unit.words.forEach((w) => {
+        const chip = document.createElement('button');
+        chip.className = 'bg-amber-900/80 hover:bg-amber-800 border border-amber-600/50 text-amber-100 px-2.5 py-1 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer transition';
+        chip.innerHTML = `<span class="font-bold text-yellow-300">${w.en}</span><span class="text-amber-200/85">${w.zh}</span>`;
+        chip.onclick = () => sound.speakEnglish(w.en);
+        container.appendChild(chip);
+      });
+    }
+
+    function selectGameMode(mode) {
+      selectedMode = mode;
+      const studyCard = document.getElementById('select-mode-study');
+      const battleCard = document.getElementById('select-mode-battle');
+      const spellCard = document.getElementById('select-mode-spelling');
+
+      [studyCard, battleCard, spellCard].forEach((c) => {
+        c.classList.remove('ring-4', 'ring-lime-400', 'ring-red-400', 'ring-sky-400', 'opacity-90');
+        c.classList.add('opacity-90');
+      });
+
+      if (mode === 'study') {
+        studyCard.classList.add('ring-4', 'ring-lime-400');
+        studyCard.classList.remove('opacity-90');
+      } else if (mode === 'battle') {
+        battleCard.classList.add('ring-4', 'ring-red-400');
+        battleCard.classList.remove('opacity-90');
+      } else {
+        spellCard.classList.add('ring-4', 'ring-sky-400');
+        spellCard.classList.remove('opacity-90');
+      }
+      renderUnitSelector();
+    }
+
+    /**
+     * ============================================================================
+     * 9. 相机控制、射线点选僵尸与主渲染循环
+     * ============================================================================
+     */
+    let isDraggingCamera = false;
+    let dragStartX = 0;
+    let dragMoved = false;
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+
+    function handleCanvasClickSelectZombie(clientX, clientY) {
+      if (!state.active || state.mode !== 'spelling') return;
+      const rect = canvas.getBoundingClientRect();
+      pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointerNDC, camera);
+      const aliveZombies = zombies.filter((z) => !z.dying);
+      const currentLocked = getActiveSpellingZombie();
+      for (const z of aliveZombies) {
+        const hits = raycaster.intersectObjects(z.group.children, true);
+        if (hits.length > 0) {
+          if (currentLocked && z.id !== currentLocked.id) {
+            sound.playWrong();
+            showFloatingToast(`🔒 必须先拼完当前锁定的单词：${currentLocked.word.zh}`, 'text-amber-300', 50, 34);
+          } else {
+            state.targetZombieId = z.id;
+            syncSpellingTarget(false);
+            sound.playTone(620, 760, 0.08, 'triangle', 0.16);
+          }
+          break;
+        }
+      }
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      isDraggingCamera = true;
+      dragStartX = e.clientX;
+      dragMoved = false;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!isDraggingCamera) return;
+      const dx = e.clientX - dragStartX;
+      if (Math.abs(dx) > 5) dragMoved = true;
+      dragStartX = e.clientX;
+      state.cameraYawOffset = Math.max(-0.48, Math.min(0.48, state.cameraYawOffset - dx * 0.003));
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (isDraggingCamera && !dragMoved) {
+        handleCanvasClickSelectZombie(e.clientX, e.clientY);
+      }
+      isDraggingCamera = false;
+    });
+
+    const clock = new THREE.Clock();
+    const cameraLookTarget = new THREE.Vector3(0.3, 1.1, 0.2);
+
+    function updateCamera(dt) {
+      const isPortrait = window.innerHeight > window.innerWidth;
+      const distScale = isPortrait ? 1.38 : 1.0;
+
+      const baseRadius = state.cameraAngleMode === 0 ? 22.5 * distScale : 19.5 * distScale;
+      const baseHeight = state.cameraAngleMode === 0 ? 14.8 * distScale : 9.2 * distScale;
+      const baseYaw = 0.24 + state.cameraYawOffset;
+
+      const focusX = 0.3;
+      const focusZ = 0.2;
+      cameraLookTarget.x += (focusX - cameraLookTarget.x) * Math.min(1, dt * 6);
+      cameraLookTarget.z += (focusZ - cameraLookTarget.z) * Math.min(1, dt * 6);
+
+      const targetX = Math.sin(baseYaw) * baseRadius + cameraLookTarget.x * 0.65;
+      const targetZ = Math.cos(baseYaw) * baseRadius + 1.2 + cameraLookTarget.z * 0.45;
+      const targetY = baseHeight;
+
+      camera.position.x += (targetX - camera.position.x) * Math.min(1, dt * 6);
+      camera.position.y += (targetY - camera.position.y) * Math.min(1, dt * 6);
+      camera.position.z += (targetZ - camera.position.z) * Math.min(1, dt * 6);
+
+      if (state.cameraShake > 0) {
+        state.cameraShake = Math.max(0, state.cameraShake - dt * 1.4);
+        camera.position.x += (Math.random() - 0.5) * state.cameraShake;
+        camera.position.y += (Math.random() - 0.5) * state.cameraShake;
+      }
+
+      camera.lookAt(cameraLookTarget.x, 1.1, cameraLookTarget.z);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      updateCamera(dt);
+      if (state.active && state.mode === 'battle') {
+        updateClosestZombieLock();
+      }
+
+      // 云朵飘动
+      for (const c of clouds) {
+        c.mesh.position.x += c.speed * dt;
+        if (c.mesh.position.x > 32) c.mesh.position.x = -32;
+      }
+
+      // 植物摇摆与射击回弹
+      for (const p of plants) {
+        if (p.type === 'peashooter') {
+          const sway = Math.sin(elapsed * 3.4 + p.phase) * 0.07;
+          p.headGroup.rotation.z = sway;
+          if (p.recoil > 0) {
+            p.recoil = Math.max(0, p.recoil - dt * 4.5);
+            const scaleStretch = 1 + Math.sin(p.recoil * Math.PI) * 0.16;
+            p.headGroup.scale.set(scaleStretch, 1 / Math.sqrt(scaleStretch), 1 / Math.sqrt(scaleStretch));
+          } else {
+            p.headGroup.scale.set(1, 1, 1);
+          }
+        } else if (p.type === 'sunflower') {
+          p.headGroup.rotation.z = Math.sin(elapsed * 2.5 + p.phase) * 0.11;
+          p.headGroup.rotation.y = Math.cos(elapsed * 1.8 + p.phase) * 0.14;
+        }
+      }
+
+      // 刷怪与胜利判定
+      if (state.active && (state.mode === 'battle' || state.mode === 'spelling')) {
+        if (state.nextSpawnIndex < state.battleDeck.length) {
+          state.spawnTimer -= dt;
+          const activeCount = zombies.filter((z) => !z.dying).length;
+          const maxConcurrent = state.mode === 'spelling' ? 3 : 4;
+          if (state.spawnTimer <= 0 && activeCount < maxConcurrent) {
+            if (state.mode === 'spelling') {
+              spawnNextSpellingZombie();
+              state.spawnTimer = Math.max(4.6, state.spawnInterval - state.defeatedCount * 0.1);
+            } else {
+              spawnNextBattleZombie();
+              state.spawnTimer = Math.max(3.6, state.spawnInterval - state.defeatedCount * 0.12);
+            }
+          }
+        } else if (zombies.length === 0 && peas.length === 0) {
+          triggerBattleVictory();
+        }
+      }
+
+      // 僵尸推进、进屋与倒地
+      for (let i = zombies.length - 1; i >= 0; i--) {
+        const z = zombies[i];
+
+        if (z.dying) {
+          z.deathTimer += dt;
+          z.group.rotation.z = -Math.min(Math.PI / 2, z.deathTimer * 4.2);
+          z.group.position.y = Math.max(-0.4, 0.08 - z.deathTimer * 0.45);
+          if (z.deathTimer > 0.72) {
+            scene.remove(z.group);
+            zombies.splice(i, 1);
+            if (state.active && state.mode === 'spelling') {
+              syncSpellingTarget(false);
+            }
+          }
+          continue;
+        }
+
+        if (z.targetRing && z.targetRing.visible) {
+          const pulse = 1 + Math.sin(elapsed * 7) * 0.1;
+          z.targetRing.scale.set(pulse, pulse, 1);
+          z.targetRing.rotation.z = elapsed * 1.5;
+        }
+
+        if (!z.isStudyTarget) {
+          z.group.position.x -= z.speed * dt;
+          const walkCycle = elapsed * 4.5 + z.phase;
+          z.leftLeg.rotation.z = Math.sin(walkCycle) * 0.35;
+          z.rightLeg.rotation.z = -Math.sin(walkCycle) * 0.35;
+          z.group.position.y = 0.08 + Math.abs(Math.sin(walkCycle)) * 0.06;
+          z.headGroup.rotation.z = Math.sin(walkCycle * 0.5) * 0.08;
+          z.backpackGroup.rotation.z = Math.cos(walkCycle) * 0.05;
+
+          if (z.group.position.x <= HOUSE_DOOR_X) {
+            zombies.splice(i, 1);
+            handleZombieReachedHouse(z);
+          }
+        } else {
+          const idleCycle = elapsed * 2.5 + z.phase;
+          z.headGroup.rotation.z = Math.sin(idleCycle) * 0.07;
+          z.backpackGroup.rotation.z = Math.cos(idleCycle) * 0.04;
+        }
+      }
+
+      // 豌豆飞行与命中
+      for (let i = peas.length - 1; i >= 0; i--) {
+        const pea = peas[i];
+        const target = pea.targetZombie;
+
+        if (!target || !zombies.includes(target)) {
+          scene.remove(pea.mesh);
+          peas.splice(i, 1);
+          continue;
+        }
+
+        const targetPos = new THREE.Vector3(
+          target.group.position.x,
+          1.35,
+          target.group.position.z
+        );
+        const dir = targetPos.clone().sub(pea.mesh.position);
+        const dist = dir.length();
+
+        if (dist < 0.55) {
+          sound.playHit();
+          sound.playZombieDefeat();
+          spawnHitParticles(pea.mesh.position, 0x84cc16, 14);
+          target.dying = true;
+          target.deathTimer = 0;
+
+          scene.remove(pea.mesh);
+          peas.splice(i, 1);
+        } else {
+          dir.normalize();
+          pea.mesh.position.addScaledVector(dir, pea.speed * dt);
+        }
+      }
+
+      // 粒子更新
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.life -= dt;
+        pt.vy -= 9.8 * dt;
+        pt.mesh.position.x += pt.vx * dt;
+        pt.mesh.position.y += pt.vy * dt;
+        pt.mesh.position.z += pt.vz * dt;
+        pt.mesh.scale.setScalar(Math.max(0.01, pt.life * 1.4));
+
+        if (pt.life <= 0) {
+          scene.remove(pt.mesh);
+          particles.splice(i, 1);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    /**
+     * ============================================================================
+     * 10. 事件绑定与启动入口
+     * ============================================================================
+     */
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    document.getElementById('select-mode-study').addEventListener('click', () => selectGameMode('study'));
+    document.getElementById('select-mode-battle').addEventListener('click', () => selectGameMode('battle'));
+    document.getElementById('select-mode-spelling').addEventListener('click', () => selectGameMode('spelling'));
+
+    document.getElementById('btn-start-game').addEventListener('click', () => {
+      sound.init();
+      state.unit = unitsData[selectedUnitIndex];
+      if (selectedMode === 'study') {
+        startStudyMode();
+      } else if (selectedMode === 'spelling') {
+        startSpellingMode();
+      } else {
+        startBattleMode();
+      }
+    });
+
+    document.getElementById('btn-study-speak').addEventListener('click', () => {
+      const current = state.studyQueue[state.studyIndex];
+      if (current) sound.speakEnglish(current.en);
+    });
+
+    document.getElementById('btn-study-skip').addEventListener('click', () => {
+      if (state.studyBusy) return;
+      state.studyIndex++;
+      loadCurrentStudyWord();
+    });
+
+    document.getElementById('btn-battle-hint').addEventListener('click', () => {
+      const frontZombie = getFrontmostZombie();
+      if (frontZombie) {
+        sound.speakEnglish(frontZombie.word.en);
+        showFloatingToast(`🔊 听读音猜英文：${frontZombie.word.zh}`, 'text-amber-200', 50, 38);
+      }
+    });
+
+    document.getElementById('btn-spell-speak').addEventListener('click', () => {
+      const target = getActiveSpellingZombie();
+      if (target) sound.speakEnglish(target.word.en);
+    });
+
+    document.getElementById('btn-spell-reveal-letter').addEventListener('click', () => {
+      revealOneSpellingLetter();
+    });
+
+    document.getElementById('btn-spell-hint-toggle').addEventListener('click', (e) => {
+      state.spellKeyboardHint = !state.spellKeyboardHint;
+      e.currentTarget.textContent = state.spellKeyboardHint ? '⌨️ 键盘提示: 开' : '⌨️ 键盘提示: 关';
+      renderSpellingHUD();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!state.active) return;
+
+      if (state.mode === 'battle') {
+        const idx = parseInt(e.key, 10) - 1;
+        if (idx >= 0 && idx < state.activeOptions.length) {
+          const btns = document.getElementById('battle-options-grid').querySelectorAll('button');
+          handleBattleOptionSelect(state.activeOptions[idx], btns[idx]);
+        }
+      } else if (state.mode === 'spelling') {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === 'Backspace') {
+          e.preventDefault();
+          handleSpellingBackspace();
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          handleSpellingCharInput(' ');
+        } else if (/^[a-zA-Z]$/.test(e.key)) {
+          e.preventDefault();
+          handleSpellingCharInput(e.key);
+        }
+      }
+    });
+
+    document.getElementById('btn-back-menu').addEventListener('click', () => {
+      state.active = false;
+      clearAllDynamicEntities();
+      document.getElementById('top-hud').classList.add('hidden');
+      document.getElementById('study-hud').classList.add('hidden');
+      document.getElementById('battle-hud').classList.add('hidden');
+      document.getElementById('spelling-hud').classList.add('hidden');
+      document.getElementById('end-modal').classList.add('hidden');
+      document.getElementById('menu-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-camera-toggle').addEventListener('click', () => {
+      state.cameraAngleMode = (state.cameraAngleMode + 1) % 2;
+      state.cameraYawOffset = 0;
+    });
+
+    document.getElementById('btn-sound-toggle').addEventListener('click', (e) => {
+      sound.muted = !sound.muted;
+      e.currentTarget.textContent = sound.muted ? '🔇' : '🔊';
+    });
+
+    document.getElementById('btn-play-again').addEventListener('click', () => {
+      if (state.mode === 'study') {
+        startStudyMode();
+      } else if (state.mode === 'spelling') {
+        startSpellingMode();
+      } else {
+        startBattleMode();
+      }
+    });
+
+    document.getElementById('btn-switch-mode').addEventListener('click', () => {
+      if (state.mode === 'study') {
+        selectGameMode('battle');
+        startBattleMode();
+      } else {
+        selectGameMode('study');
+        startStudyMode();
+      }
+    });
+
+    document.getElementById('btn-end-menu').addEventListener('click', () => {
+      clearAllDynamicEntities();
+      document.getElementById('end-modal').classList.add('hidden');
+      document.getElementById('top-hud').classList.add('hidden');
+      document.getElementById('menu-modal').classList.remove('hidden');
+    });
+
+    window.onload = function () {
+      buildEnvironment();
+      setupLawnPlants();
+      const searchInput = document.getElementById('unit-search-input');
+      if (searchInput) {
+        searchInput.addEventListener('input', () => renderUnitSelector());
+      }
+      renderUnitSelector();
+      renderWordPreview();
+      animate();
+    };
+  </script>
+</body>
+</html>
